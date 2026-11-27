@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>电路布线 · 动态演示</title>
+<style>
+  * { box-sizing: border-box; }
+
+  :root {
+    --ink:      #0f172a;
+    --muted:    #64748b;
+    --line:     #cbd5e1;
+    --blue:     #3b82f6;
+    --green:    #10b981;
+    --red:      #ef4444;
+    --amber:    #f59e0b;
+    --indigo:   #6366f1;
+  }
+
+  body {
+    margin: 0;
+    padding: 36px 20px 90px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(1000px 500px at 50% -10%, #e0ecff 0%, transparent 70%),
+      linear-gradient(180deg, #f4f8ff 0%, #f8fafc 320px, #f8fafc 100%);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 1040px; margin: 0 auto; }
+
+  header h1 {
+    font-size: 30px;
+    margin: 0 0 8px;
+    letter-spacing: .5px;
+  }
+  header p {
+    margin: 0 0 26px;
+    color: var(--muted);
+    font-size: 14.5px;
+    line-height: 1.7;
+  }
+  header code {
+    background: #eef2ff;
+    color: #4338ca;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 13px;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 24px rgba(15, 23, 42, .06), 0 1px 3px rgba(15, 23, 42, .04);
+  }
+
+  /* ---------------- 控制栏 ---------------- */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .controls label {
+    font-size: 14px;
+    color: #475569;
+    font-weight: 600;
+  }
+  input[type=text] {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 15px;
+    padding: 8px 12px;
+    width: 210px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    outline: none;
+    background: #fff;
+    color: var(--ink);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .16);
+  }
+
+  button {
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 16px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .06s;
+  }
+  button:hover:not(:disabled) { background: #f1f5f9; border-color: #94a3b8; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .42; cursor: not-allowed; }
+
+  button.primary {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, .3);
+  }
+  button.primary:hover:not(:disabled) { background: #2563eb; border-color: #2563eb; }
+
+  .spacer { flex: 1 1 auto; }
+
+  /* ---------------- 电路板 ---------------- */
+  .board-wrap {
+    padding: 6px 4px 0;
+    overflow: hidden;
+  }
+  svg#board {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .wire {
+    stroke-linecap: round;
+    transition: stroke .28s ease, stroke-width .28s ease, opacity .28s ease;
+  }
+  .wire-base    { stroke: #cbd5e1; stroke-width: 2.5; }
+  .wire-done    { stroke: #93c5fd; stroke-width: 2.5; }
+  .wire-ok      { stroke: #10b981; stroke-width: 3.5; }
+  .wire-bad     { stroke: #ef4444; stroke-width: 3; stroke-dasharray: 7 5; }
+  .wire-current { stroke: #f59e0b; stroke-width: 4; }
+  .wire-best    {
+    stroke: #6366f1; stroke-width: 5;
+    filter: drop-shadow(0 0 6px rgba(99, 102, 241, .55));
+  }
+  .wire-dim     { stroke: #e2e8f0; stroke-width: 2; }
+
+  .term { fill: #fff; stroke: #94a3b8; stroke-width: 2; }
+  .lbl  { font-size: 14px; font-weight: 600; fill: #475569; text-anchor: middle; }
+  .rowlbl { font-size: 13px; font-weight: 700; fill: #94a3b8; text-anchor: middle; }
+
+  /* ---------------- 图例 ---------------- */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 12px 4px 2px;
+    font-size: 13px;
+    color: #64748b;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw {
+    display: inline-block;
+    width: 26px; height: 4px; border-radius: 3px;
+  }
+  .sw-current { background: #f59e0b; }
+  .sw-ok      { background: #10b981; }
+  .sw-bad     { background: #ef4444; }
+  .sw-done    { background: #93c5fd; }
+  .sw-best    { background: #6366f1; }
+
+  /* ---------------- DP 表 ---------------- */
+  .table-wrap { overflow-x: auto; }
+
+  table.dp {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+    font-size: 14.5px;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    border-radius: 10px;
+  }
+  table.dp th, table.dp td {
+    border: 1px solid #e2e8f0;
+    padding: 9px 6px;
+    text-align: center;
+    min-width: 52px;
+    transition: background .25s, color .25s;
+  }
+  table.dp thead th {
+    background: #f1f5f9;
+    color: #475569;
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+  table.dp .rowname {
+    background: #f8fafc;
+    font-weight: 700;
+    color: #475569;
+    font-size: 13.5px;
+    min-width: 78px;
+    text-align: left;
+    padding-left: 14px;
+  }
+  td.cell-active {
+    background: #fef3c7;
+    color: #b45309;
+    font-weight: 800;
+    box-shadow: inset 0 0 0 2px #fcd34d;
+  }
+  td.cell-best {
+    background: #eef2ff;
+    color: #4338ca;
+    font-weight: 800;
+  }
+  td.cell-dim { color: #cbd5e1; }
+
+  /* ---------------- 说明面板 ---------------- */
+  .msg {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .msg-badge {
+    flex: 0 0 auto;
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: var(--blue);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 15px;
+    margin-top: 2px;
+  }
+  .msg-title {
+    font-weight: 700;
+    font-size: 15.5px;
+    margin-bottom: 5px;
+    color: #1e293b;
+  }
+  .msg-body {
+    font-size: 14.5px;
+    line-height: 1.75;
+    color: #475569;
+    min-height: 48px;
+  }
+  .msg-body b { color: #0f172a; }
+  .msg-body .good { color: #059669; font-weight: 700; }
+  .msg-body .bad  { color: #dc2626; font-weight: 700; }
+  .msg-body .hl   { color: #b45309; font-weight: 700; }
+
+  .progress {
+    margin-top: 14px;
+    height: 5px;
+    background: #eef2f7;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress > i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, #60a5fa, #6366f1);
+    border-radius: 99px;
+    transition: width .3s ease;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>电路布线 · 动态演示</h1>
+    <p>
+      上排第 <code>i</code> 个接线柱连到下排 <code>c[i]</code>。两条线 <code>j &lt; i</code> 不交叉，
+      当且仅当 <code>c[j] &lt; c[i]</code>。于是问题变成：求 <code>c</code> 的
+      <b>最长严格递增子序列</b>。下面按 <code>dp[i]</code> = “以第 i 条线结尾的最长长度” 逐格推导。
+    </p>
+  </header>
+
+  <!-- 控制栏 -->
+  <div class="card">
+    <div class="controls">
+      <label for="arrInput">下端序列：</label>
+      <input id="arrInput" type="text" value="3,1,2,4" spellcheck="false"
+             placeholder="例如 3,1,2,4">
+      <button class="primary" id="btnApply">应用</button>
+      <div class="spacer"></div>
+      <button id="btnPrev">← 上一步</button>
+      <button class="primary" id="btnNext">下一步 →</button>
+      <button id="btnPlay">自动播放</button>
+      <button id="btnReset">重置</button>
+    </div>
+  </div>
+
+  <!-- 电路板 -->
+  <div class="card">
+    <div class="board-wrap">
+      <svg id="board" viewBox="0 0 820 380" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="legend">
+      <span><i class="sw sw-current"></i>当前导线</span>
+      <span><i class="sw sw-ok"></i>可接前驱（不交叉）</span>
+      <span><i class="sw sw-bad"></i>交叉（舍去）</span>
+      <span><i class="sw sw-done"></i>已计算</span>
+      <span><i class="sw sw-best"></i>最优方案</span>
+    </div>
+  </div>
+
+  <!-- DP 表 -->
+  <div class="card">
+    <div class="table-wrap" id="tableWrap"></div>
+  </div>
+
+  <!-- 说明 -->
+  <div class="card">
+    <div class="msg">
+      <div class="msg-badge" id="msgBadge">▶</div>
+      <div style="flex:1">
+        <div class="msg-title" id="msgTitle">准备开始</div>
+        <div class="msg-body" id="msgBody">点击「下一步」，逐条计算每条导线为结尾时的最长长度。</div>
+        <div class="progress"><i id="bar"></i></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   全局状态
+   ========================================================= */
+const state = {
+  arr:    [3, 1, 2, 4],
+  events: [],
+  idx:    0,
+  playing: false,
+  timer:  null,
+};
+
+/* =========================================================
+   1. 预生成所有动画事件（附带 dp / prev 快照）
+   ========================================================= */
+function buildEvents(arr) {
+  const n = arr.length;
+  const events = [];
+  const dp   = new Array(n + 1).fill(0);
+  const prev = new Array(n + 1).fill(0);
+
+  const snap = (extra) => Object.assign({
+    dp:   dp.slice(),
+    prev: prev.slice(),
+  }, extra);
+
+  if (n === 0) {
+    events.push(snap({
+      type: 'done', path: [],
+      title: '空输入',
+      desc:  '没有候选导线，最多保留 <b>0</b> 条，方案为空。'
+    }));
+    return events;
+  }
+
+  events.push(snap({
+    type: 'start',
+    title: '开始',
+    desc: `下排序列 <b>c = [${arr.join(', ')}]</b>。
+           两条线 <b>j &lt; i</b> 不交叉 ⟺ <b>c[j] &lt; c[i]</b>。
+           所以答案就是 <b>c 的最长严格递增子序列</b>。`
+  }));
+
+  for (let i = 1; i <= n; i++) {
+    dp[i] = 1;
+    events.push(snap({
+      type: 'init', i,
+      title: `处理第 ${i} 条线`,
+      desc: `线 ${i} 连到下排 <b>${arr[i - 1]}</b>。
+             先假设只保留它自己，令 <b>dp[${i}] = 1</b>，然后看看前面有没有线能接上。`
+    }));
+
+    for (let j = 1; j < i; j++) {
+      const cj = arr[j - 1];
+      const ci = arr[i - 1];
+
+      if (cj < ci) {
+        const cand = dp[j] + 1;
+        if (cand > dp[i]) {
+          const old = dp[i];
+          dp[i]   = cand;
+          prev[i] = j;
+          events.push(snap({
+            type: 'check', i, j, ok: true,
+            title: `检查前驱 j = ${j}`,
+            desc: `c[${j}] = ${cj} &lt; c[${i}] = ${ci}，<span class="good">不交叉</span>。
+                   候选 = dp[${j}] + 1 = ${dp[j]} + 1 = <b>${cand}</b>
+                   比当前 dp[${i}] = ${old} 大，<span class="hl">采纳</span>：
+                   dp[${i}] = ${cand}，prev[${i}] = ${j}。`
+          }));
+        } else {
+          events.push(snap({
+            type: 'check', i, j, ok: true,
+            title: `检查前驱 j = ${j}`,
+            desc: `c[${j}] = ${cj} &lt; c[${i}] = ${ci}，<span class="good">不交叉</span>。
+                   候选 = dp[${j}] + 1 = ${dp[j]} + 1 = <b>${cand}</b>，
+                   没有严格大于当前 dp[${i}] = ${dp[i]}，保持原值。`
+          }));
+        }
+      } else {
+        events.push(snap({
+          type: 'check', i, j, ok: false,
+          title: `检查前驱 j = ${j}`,
+          desc: `c[${j}] = ${cj} ≥ c[${i}] = ${ci}，
+                   左右顺序颠倒，<span class="bad">两条线交叉</span>，不能同时保留，跳过。`
+        }));
+      }
+    }
+
+    events.push(snap({
+      type: 'finish', i,
+      title: `第 ${i} 条线完成`,
+      desc: `以线 ${i} 结尾的最长长度为 <b>dp[${i}] = ${dp[i]}</b>，
+             前驱 <b>prev[${i}] = ${prev[i]}</b>
+             ${prev[i] ? `（接着第 ${prev[i]} 条线）` : '（它自己单独成链）'}。`
+    }));
+  }
+
+  /* ---- 找全局最大值 ---- */
+  let bestEnd = 1;
+  for (let i = 1; i <= n; i++) if (dp[i] > dp[bestEnd]) bestEnd = i;
+
+  events.push(snap({
+    type: 'best', bestEnd,
+    title: '统计答案',
+    desc: `所有 dp 值中最大的是 <b>${dp[bestEnd]}</b>，出现在 i = ${bestEnd}。
+           所以最多能保留 <b>${dp[bestEnd]}</b> 条导线。`
+  }));
+
+  /* ---- 回溯 ---- */
+  const path = [];
+  let cur = bestEnd;
+  while (cur !== 0) { path.push(cur); cur = prev[cur]; }
+  path.reverse();
+
+  events.push(snap({
+    type: 'trace', path, bestEnd,
+    title: '回溯最优方案',
+    desc: `从 i = ${bestEnd} 出发沿 prev 往前追溯：
+           <b>${[...path].reverse().join(' ← ')}</b>。
+           反转后得到上排编号 <b>[${path.join(', ')}]</b>。`
+  }));
+
+  events.push(snap({
+    type: 'done', path, bestEnd,
+    title: '完成 🎉',
+    desc: `保留 <b>${path.length}</b> 条导线，上排编号 [${path.join(', ')}]，
+           对应端点对 <b>${path.map(i => `(${i}, ${arr[i - 1]})`).join(' ')}</b>，
+           下排编号序列 [${path.map(i => arr[i - 1]).join(', ')}] 严格递增，
+           任意两条都不交叉。`
+  }));
+
+  return events;
+}
+
+/* =========================================================
+   2. 渲染
+   ========================================================= */
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function wireClass(i, ev) {
+  if (!ev) return 'wire-base';
+
+  if (ev.type === 'trace' || ev.type === 'done') {
+    return ev.path && ev.path.includes(i) ? 'wire-best' : 'wire-dim';
+  }
+  if (ev.type === 'best') {
+    return i === ev.bestEnd ? 'wire-best' : 'wire-done';
+  }
+  if (ev.type === 'check' && i === ev.j) {
+    return ev.ok ? 'wire-ok' : 'wire-bad';
+  }
+  if (ev.type === 'finish' && i === ev.i) return 'wire-done';
+  if (ev.i && i === ev.i) return 'wire-current';
+  if (ev.i && i < ev.i)   return 'wire-done';
+  return 'wire-base';
+}
+
+function renderBoard(ev) {
+  const svg = document.getElementById('board');
+  const arr = state.arr;
+  const n   = arr.length;
+
+  const W = 820, H = 380;
+  const topY = 92, botY = 292;
+  const padX = 92;
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  if (n === 0) {
+    svg.innerHTML =
+      `<text x="${W / 2}" y="${H / 2}" text-anchor="middle"
+             fill="#94a3b8" font-size="18">没有候选导线</text>`;
+    return;
+  }
+
+  const span = n > 1 ? (W - 2 * padX) / (n - 1) : 0;
+  const xOf  = k => (n > 1 ? padX + (k - 1) * span : W / 2);
+
+  let s = '';
+
+  /* 导线（先画，接线柱后画盖在上面） */
+  for (let i = 1; i <= n; i++) {
+    const cls = wireClass(i, ev);
+    s += `<line x1="${xOf(i)}" y1="${topY}"
+                x2="${xOf(arr[i - 1])}" y2="${botY}"
+                class="wire ${cls}" />`;
+  }
+
+  /* 接线柱与编号 */
+  for (let k = 1; k <= n; k++) {
+    s += `<circle cx="${xOf(k)}" cy="${topY}" r="8" class="term" />`;
+    s += `<text x="${xOf(k)}" y="${topY - 22}" class="lbl">${k}</text>`;
+    s += `<circle cx="${xOf(k)}" cy="${botY}" r="8" class="term" />`;
+    s += `<text x="${xOf(k)}" y="${botY + 34}" class="lbl">${k}</text>`;
+  }
+
+  /* 行标签 */
+  s += `<text x="40" y="${topY}" class="rowlbl" dominant-baseline="middle">上排</text>`;
+  s += `<text x="40" y="${botY}" class="rowlbl" dominant-baseline="middle">下排</text>`;
+
+  svg.innerHTML = s;
+}
+
+function renderTable(ev) {
+  const wrap = document.getElementById('tableWrap');
+  const arr  = state.arr;
+  const n    = arr.length;
+
+  if (!ev || n === 0) { wrap.innerHTML = ''; return; }
+
+  const active = new Set();
+  const best   = new Set();
+  if (ev.i)    active.add(ev.i);
+  if (ev.path) ev.path.forEach(x => best.add(x));
+
+  const cellCls = (i) => {
+    if (best.has(i))   return 'cell-best';
+    if (active.has(i)) return 'cell-active';
+    return '';
+  };
+
+  let html = '<table class="dp"><thead><tr><th class="rowname">索引 i</th>';
+  for (let i = 1; i <= n; i++) html += `<th>${i}</th>`;
+  html += '</tr></thead><tbody>';
+
+  /* c_i */
+  html += '<tr><td class="rowname">c[i]</td>';
+  for (let i = 1; i <= n; i++) html += `<td>${arr[i - 1]}</td>`;
+  html += '</tr>';
+
+  /* dp */
+  html += '<tr><td class="rowname">dp[i]</td>';
+  for (let i = 1; i <= n; i++) {
+    const v = ev.dp[i] > 0 ? ev.dp[i] : '·';
+    html += `<td class="${cellCls(i)}">${v}</td>`;
+  }
+  html += '</tr>';
+
+  /* prev */
+  html += '<tr><td class="rowname">prev[i]</td>';
+  for (let i = 1; i <= n; i++) {
+    const v = ev.dp[i] > 0 ? ev.prev[i] : '·';
+    html += `<td class="${cellCls(i)}">${v}</td>`;
+  }
+  html += '</tr></tbody></table>';
+
+  wrap.innerHTML = html;
+}
+
+function renderMsg(ev) {
+  document.getElementById('msgTitle').innerHTML = ev ? ev.title : '准备开始';
+  document.getElementById('msgBody').innerHTML  = ev
+    ? ev.desc
+    : '点击「下一步」，逐条计算每条导线为结尾时的最长长度。';
+
+  const badges = {
+    start: '▶', init: '＋', check: '?', finish: '✓',
+    best: '★', trace: '↩', done: '🎉'
+  };
+  document.getElementById('msgBadge').textContent =
+    ev ? (badges[ev.type] || '·') : '▶';
+
+  const total = state.events.length;
+  const pct   = total > 1 ? (state.idx / (total - 1)) * 100 : 0;
+  document.getElementById('bar').style.width = pct + '%';
+}
+
+function updateButtons() {
+  document.getElementById('btnNext').disabled  = state.idx >= state.events.length - 1;
+  document.getElementById('btnPrev').disabled  = state.idx <= 0;
+  document.getElementById('btnReset').disabled = state.idx === 0;
+}
+
+function render() {
+  const ev = state.events[state.idx];
+  renderBoard(ev);
+  renderTable(ev);
+  renderMsg(ev);
+  updateButtons();
+}
+
+/* =========================================================
+   3. 交互
+   ========================================================= */
+function parseArr(str) {
+  const raw = str.trim();
+  if (raw === '') return [];
+  const nums = raw.split(/[\s,，]+/).filter(Boolean).map(Number);
+  if (nums.some(isNaN)) return null;
+
+  const n = nums.length;
+  const sorted = [...nums].sort((a, b) => a - b);
+  for (let k = 0; k < n; k++) if (sorted[k] !== k + 1) return null;
+  return nums;
+}
+
+function loadArr(arr) {
+  stopPlay();
+  state.arr    = arr;
+  state.events = buildEvents(arr);
+  state.idx    = 0;
+  render();
+}
+
+function nextStep() {
+  if (state.idx < state.events.length - 1) {
+    state.idx++;
+    render();
+  }
+}
+
+function prevStep() {
+  if (state.idx > 0) {
+    state.idx--;
+    render();
+  }
+}
+
+function stopPlay() {
+  state.playing = false;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  document.getElementById('btnPlay').textContent = '自动播放';
+}
+
+function togglePlay() {
+  if (state.playing) { stopPlay(); return; }
+
+  if (state.idx >= state.events.length - 1) {   // 播完了就从头来
+    state.idx = 0;
+    render();
+  }
+
+  state.playing = true;
+  document.getElementById('btnPlay').textContent = '暂停';
+  state.timer = setInterval(() => {
+    if (state.idx < state.events.length - 1) {
+      state.idx++;
+      render();
+    } else {
+      stopPlay();
+    }
+  }, 1050);
+}
+
+/* =========================================================
+   4. 事件绑定 & 启动
+   ========================================================= */
+document.getElementById('btnNext').addEventListener('click', nextStep);
+document.getElementById('btnPrev').addEventListener('click', prevStep);
+document.getElementById('btnPlay').addEventListener('click', togglePlay);
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopPlay();
+  state.idx = 0;
+  render();
+});
+
+document.getElementById('btnApply').addEventListener('click', () => {
+  const arr = parseArr(document.getElementById('arrInput').value);
+  if (arr === null) {
+    alert('请输入 1 到 n 的一个排列，例如：3,1,2,4');
+    return;
+  }
+  loadArr(arr);
+});
+
+document.getElementById('arrInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('btnApply').click();
+});
+
+/* 键盘快捷键：→ / ← */
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') { nextStep(); }
+  if (e.key === 'ArrowLeft')  { prevStep(); }
+  if (e.key === ' ')          { e.preventDefault(); togglePlay(); }
+});
+
+/* 初始化 */
+loadArr([3, 1, 2, 4]);
+</script>
+</body>
+</html>

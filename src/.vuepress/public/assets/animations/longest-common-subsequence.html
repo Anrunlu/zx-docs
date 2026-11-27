@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>最长公共子序列 · 动态演示</title>
+<style>
+  * { box-sizing: border-box; }
+
+  :root {
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --blue: #3b82f6;
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --indigo: #6366f1;
+    --purple: #8b5cf6;
+  }
+
+  body {
+    margin: 0;
+    padding: 34px 20px 90px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(1000px 480px at 50% -10%, #dbeafe 0%, transparent 70%),
+      linear-gradient(180deg, #f5f9ff 0%, #f8fafc 340px, #f8fafc 100%);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 1080px; margin: 0 auto; }
+
+  header h1 {
+    font-size: 28px;
+    margin: 0 0 8px;
+    letter-spacing: .3px;
+  }
+  header p {
+    margin: 0 0 24px;
+    color: var(--muted);
+    font-size: 14.5px;
+    line-height: 1.75;
+  }
+  header code {
+    background: #eef2ff;
+    color: #4338ca;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 13px;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 24px rgba(15, 23, 42, .06), 0 1px 3px rgba(15, 23, 42, .04);
+  }
+
+  /* ---------- 控制栏 ---------- */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .controls label {
+    font-size: 13.5px;
+    color: #475569;
+    font-weight: 600;
+  }
+  input[type=text] {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 15px;
+    padding: 8px 12px;
+    width: 160px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    outline: none;
+    background: #fff;
+    color: var(--ink);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .16);
+  }
+
+  button {
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 16px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .06s;
+  }
+  button:hover:not(:disabled) { background: #f1f5f9; border-color: #94a3b8; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  button.primary {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, .28);
+  }
+  button.primary:hover:not(:disabled) { background: #2563eb; border-color: #2563eb; }
+
+  .spacer { flex: 1 1 auto; }
+
+  /* ---------- 字符串显示 ---------- */
+  .strings { display: flex; flex-direction: column; gap: 12px; }
+  .str-row { display: flex; align-items: center; gap: 14px; }
+  .str-label {
+    width: 54px;
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    color: #94a3b8;
+    text-align: right;
+  }
+  .chars { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ch {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 40px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 17px;
+    font-weight: 600;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    color: #334155;
+    transition: all .25s ease;
+  }
+  .ch.active {
+    background: #fef3c7;
+    border-color: #fcd34d;
+    color: #b45309;
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, .25);
+    transform: translateY(-2px);
+  }
+  .ch.trace {
+    background: #ede9fe;
+    border-color: #c4b5fd;
+    color: #5b21b6;
+  }
+  .ch.trace.active {
+    background: #ddd6fe;
+    border-color: #a78bfa;
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, .3);
+  }
+
+  /* ---------- 状态转移方程 ---------- */
+  .formula-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .formula-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1e293b;
+    padding-left: 10px;
+    border-left: 4px solid var(--indigo);
+    line-height: 1.2;
+  }
+  .formula-note {
+    font-size: 12.5px;
+    color: #94a3b8;
+  }
+
+  .formula-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .formula-lhs {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: #1e293b;
+    white-space: nowrap;
+  }
+  .formula-lhs sub, .branch-expr sub, .subst sub {
+    font-size: .62em;
+    font-family: inherit;
+  }
+  .formula-eq-sign {
+    font-size: 18px;
+    color: #94a3b8;
+    margin: 0 -2px;
+  }
+
+  .piecewise {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .brace {
+    flex: 0 0 auto;
+    align-self: center;
+  }
+  .branches {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+  }
+  .branch {
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+    padding: 6px 14px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: #f8fafc;
+    transition: background .25s, border-color .25s, box-shadow .25s;
+  }
+  .branch-expr {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: #334155;
+    white-space: nowrap;
+    min-width: 220px;
+  }
+  .branch-cond {
+    font-size: 12.5px;
+    color: #94a3b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .branch.active-eq {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, .13);
+  }
+  .branch.active-eq .branch-expr { color: #047857; }
+  .branch.active-eq .branch-cond { color: #059669; }
+
+  .branch.active-ne {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .13);
+  }
+  .branch.active-ne .branch-expr { color: #1d4ed8; }
+  .branch.active-ne .branch-cond { color: #2563eb; }
+
+  .subst {
+    margin-top: 16px;
+    padding: 11px 15px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    border-radius: 10px;
+    font-size: 14px;
+    color: #475569;
+    line-height: 1.85;
+  }
+  .subst b { color: #0f172a; }
+  .subst .good { color: #059669; font-weight: 700; }
+  .subst .bad  { color: #dc2626; font-weight: 700; }
+  .subst .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.5px;
+    background: #eef2ff;
+    color: #4338ca;
+    padding: 1px 6px;
+    border-radius: 5px;
+  }
+
+  /* ---------- DP 表 ---------- */
+  .table-wrap { overflow-x: auto; padding: 4px; }
+
+  table.dp {
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0 auto;
+    font-variant-numeric: tabular-nums;
+  }
+  table.dp th, table.dp td {
+    width: 50px;
+    height: 46px;
+    text-align: center;
+    font-size: 15px;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    transition: background .2s, color .2s, box-shadow .2s;
+  }
+  table.dp thead th:first-child,
+  table.dp tbody th { border-left: 1px solid #e2e8f0; }
+  table.dp thead th { border-top: 1px solid #e2e8f0; }
+
+  table.dp th {
+    background: #f1f5f9;
+    color: #475569;
+    font-weight: 700;
+    font-size: 14px;
+    font-family: ui-monospace, monospace;
+  }
+  table.dp th.corner {
+    background: #e2e8f0;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  table.dp th.col-active,
+  table.dp th.row-active {
+    background: #fef3c7;
+    color: #b45309;
+  }
+
+  table.dp td {
+    color: #334155;
+    font-family: ui-monospace, monospace;
+    position: relative;
+  }
+  table.dp td.filled { color: #0f172a; }
+
+  table.dp td.dep {
+    background: #f0f9ff;
+    box-shadow: inset 0 0 0 2px #bae6fd;
+    color: #0369a1;
+    font-weight: 700;
+  }
+  table.dp td.dep-diag {
+    background: #f5f3ff;
+    box-shadow: inset 0 0 0 2px #ddd6fe;
+    color: #6d28d9;
+  }
+  table.dp td.current {
+    background: #fef3c7;
+    box-shadow: inset 0 0 0 3px #f59e0b;
+    color: #92400e;
+    font-weight: 800;
+    animation: pop .35s ease;
+    z-index: 2;
+  }
+  @keyframes pop {
+    0%   { transform: scale(.85); }
+    60%  { transform: scale(1.08); }
+    100% { transform: scale(1); }
+  }
+
+  table.dp td.trace {
+    background: #ede9fe;
+    color: #5b21b6;
+    font-weight: 700;
+  }
+  table.dp td.trace-lcs {
+    background: #ddd6fe;
+    box-shadow: inset 0 0 0 2px #a78bfa;
+    color: #4c1d95;
+    font-weight: 800;
+  }
+  table.dp td.trace-lcs::after {
+    content: '★';
+    position: absolute;
+    top: 1px;
+    right: 4px;
+    font-size: 9px;
+    color: #8b5cf6;
+  }
+
+  /* ---------- 图例 ---------- */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 12px 4px 0;
+    font-size: 12.5px;
+    color: #64748b;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+  }
+  .sw-current { background: #fef3c7; border-color: #f59e0b; }
+  .sw-dep     { background: #f0f9ff; border-color: #bae6fd; }
+  .sw-dep-d   { background: #f5f3ff; border-color: #ddd6fe; }
+  .sw-trace   { background: #ede9fe; border-color: #c4b5fd; }
+  .sw-lcs     { background: #ddd6fe; border-color: #a78bfa; }
+
+  /* ---------- 消息面板 ---------- */
+  .msg { display: flex; gap: 16px; align-items: flex-start; }
+  .msg-badge {
+    flex: 0 0 auto;
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: var(--blue);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 16px;
+    margin-top: 2px;
+  }
+  .msg-title {
+    font-weight: 700;
+    font-size: 15.5px;
+    margin-bottom: 6px;
+    color: #1e293b;
+  }
+  .msg-body {
+    font-size: 14.5px;
+    line-height: 1.8;
+    color: #475569;
+    min-height: 52px;
+  }
+  .msg-body b { color: #0f172a; }
+  .msg-body .good { color: #059669; font-weight: 700; }
+  .msg-body .bad  { color: #dc2626; font-weight: 700; }
+  .msg-body .hl   { color: #b45309; font-weight: 700; }
+  .msg-body code {
+    background: #f1f5f9;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 13px;
+    color: #4338ca;
+  }
+
+  .progress {
+    margin-top: 14px;
+    height: 5px;
+    background: #eef2f7;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress > i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, #60a5fa, #6366f1);
+    border-radius: 99px;
+    transition: width .3s ease;
+  }
+
+  /* ---------- 结果摘要 ---------- */
+  .result-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 4px 4px;
+    font-size: 15px;
+    color: #475569;
+  }
+  .result-bar b { color: #4338ca; font-size: 17px; }
+  .result-lcs {
+    font-family: ui-monospace, monospace;
+    background: #ede9fe;
+    color: #5b21b6;
+    padding: 3px 12px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 1px;
+  }
+
+  @media (max-width: 680px) {
+    .branch { flex-direction: column; align-items: flex-start; gap: 3px; }
+    .branch-expr { min-width: 0; }
+    .formula-lhs { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>最长公共子序列 · 动态演示</h1>
+    <p>
+      <code>dp[i][j]</code> 表示 <code>text1</code> 前 <code>i</code> 个字符与 <code>text2</code> 前
+      <code>j</code> 个字符的最长公共子序列长度。末字符相等时取左上角加一；否则取上方与左方的较大值。
+      点「下一步」逐格观看推导，最后回溯读出具体子序列。
+    </p>
+  </header>
+
+  <!-- 控制栏 -->
+  <div class="card">
+    <div class="controls">
+      <label for="in1">text1</label>
+      <input id="in1" type="text" value="abcde" spellcheck="false">
+      <label for="in2">text2</label>
+      <input id="in2" type="text" value="ace" spellcheck="false">
+      <button class="primary" id="btnApply">应用</button>
+      <div class="spacer"></div>
+      <button id="btnPrev">← 上一步</button>
+      <button class="primary" id="btnNext">下一步 →</button>
+      <button id="btnPlay">自动播放</button>
+      <button id="btnReset">重置</button>
+    </div>
+  </div>
+
+  <!-- 两个字符串 -->
+  <div class="card">
+    <div class="strings">
+      <div class="str-row">
+        <span class="str-label">text1</span>
+        <div class="chars" id="chars1"></div>
+      </div>
+      <div class="str-row">
+        <span class="str-label">text2</span>
+        <div class="chars" id="chars2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ★ 状态转移方程 -->
+  <div class="card">
+    <div class="formula-head">
+      <span class="formula-title">状态转移方程</span>
+      <span class="formula-note">dp[i][j]：text1 前 i 个字符与 text2 前 j 个字符的 LCS 长度</span>
+    </div>
+
+    <div class="formula-line">
+      <span class="formula-lhs">dp<sub>i,j</sub></span>
+      <span class="formula-eq-sign">=</span>
+
+      <div class="piecewise">
+        <svg class="brace" width="20" height="84" viewBox="0 0 20 84" aria-hidden="true">
+          <path d="M15 3 C7 3 7 11 7 30 C7 39 3 42 0.5 42 C3 42 7 45 7 54 C7 73 7 81 15 81"
+                fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <div class="branches">
+          <div class="branch" id="branchEq">
+            <span class="branch-expr">dp<sub>i−1,j−1</sub> + 1</span>
+            <span class="branch-cond">若 text1[i−1] == text2[j−1]</span>
+          </div>
+          <div class="branch" id="branchNe">
+            <span class="branch-expr">max( dp<sub>i−1,j</sub>, dp<sub>i,j−1</sub> )</span>
+            <span class="branch-cond">若 text1[i−1] ≠ text2[j−1]</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="subst" id="subst">
+      边界：dp<sub>0,j</sub> = dp<sub>i,0</sub> = 0；最终答案 = dp<sub>m,n</sub>。
+    </div>
+  </div>
+
+  <!-- DP 表 -->
+  <div class="card">
+    <div class="table-wrap" id="tableWrap"></div>
+    <div class="legend">
+      <span><i class="sw sw-current"></i>当前计算</span>
+      <span><i class="sw sw-dep"></i>上方 / 左方依赖</span>
+      <span><i class="sw sw-dep-d"></i>左上角依赖（相等）</span>
+      <span><i class="sw sw-trace"></i>回溯路径</span>
+      <span><i class="sw sw-lcs"></i>命中的公共字符</span>
+    </div>
+  </div>
+
+  <!-- 结果摘要 -->
+  <div class="card">
+    <div class="result-bar">
+      <span>LCS 长度：<b id="resLen">—</b></span>
+      <span>一种方案：<span class="result-lcs" id="resLcs">—</span></span>
+    </div>
+  </div>
+
+  <!-- 说明 -->
+  <div class="card">
+    <div class="msg">
+      <div class="msg-badge" id="msgBadge">▶</div>
+      <div style="flex:1">
+        <div class="msg-title" id="msgTitle">准备开始</div>
+        <div class="msg-body" id="msgBody">
+          点击「下一步」，从左上角开始逐格计算 <code>dp[i][j]</code>。
+        </div>
+        <div class="progress"><i id="bar"></i></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   状态
+   ========================================================= */
+const state = {
+  text1: 'abcde',
+  text2: 'ace',
+  events: [],
+  idx: 0,
+  playing: false,
+  timer: null,
+};
+
+/* =========================================================
+   1. 预生成事件
+   ========================================================= */
+function buildEvents(text1, text2) {
+  const m = text1.length, n = text2.length;
+
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  const filled = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(false));
+  for (let i = 0; i <= m; i++) filled[i][0] = true;
+  for (let j = 0; j <= n; j++) filled[0][j] = true;
+
+  const events = [];
+  const snap = (extra) => Object.assign({
+    dp: dp.map(r => r.slice()),
+    filled: filled.map(r => r.slice()),
+  }, extra);
+
+  events.push(snap({
+    type: 'start',
+    title: '准备开始',
+    desc: `text1 = <code>"${text1}"</code>（${m} 字符），text2 = <code>"${text2}"</code>（${n} 字符）。` +
+          `<b>dp[i][j]</b> 表示 text1 前 i 个字符与 text2 前 j 个字符的 LCS 长度。` +
+          `第 0 行与第 0 列全为 0（任意一个前缀为空时 LCS 长度为 0）。`
+  }));
+
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const a = text1[i - 1], b = text2[j - 1];
+      const equal = a === b;
+      let deps, desc;
+
+      if (equal) {
+        dp[i][j] = dp[i - 1][j - 1] + 1;
+        deps = [{ i: i - 1, j: j - 1, kind: 'diag' }];
+        desc = `text1[${i - 1}] = '${a}' 与 text2[${j - 1}] = '${b}' ` +
+               `<span class="good">相等</span>，走<b>相等分支</b>，取左上方 dp[${i - 1}][${j - 1}] = ` +
+               `${dp[i - 1][j - 1]} 加 1，得 <b>${dp[i][j]}</b>。`;
+      } else {
+        const up = dp[i - 1][j], left = dp[i][j - 1];
+        dp[i][j] = Math.max(up, left);
+        deps = [
+          { i: i - 1, j: j, kind: 'up' },
+          { i: i, j: j - 1, kind: 'left' },
+        ];
+        desc = `text1[${i - 1}] = '${a}' 与 text2[${j - 1}] = '${b}' ` +
+               `<span class="bad">不相等</span>，走<b>不等分支</b>，取上方 dp[${i - 1}][${j}] = ${up} 与 ` +
+               `左方 dp[${i}][${j - 1}] = ${left} 的较大值，得 <b>${dp[i][j]}</b>。`;
+      }
+
+      filled[i][j] = true;
+
+      events.push(snap({
+        type: 'cell',
+        i, j, equal, deps,
+        title: `计算 dp[${i}][${j}] = ${dp[i][j]}`,
+        desc,
+      }));
+    }
+  }
+
+  /* ---------- 回溯 ---------- */
+  const path = [];
+  const lcsCells = [];
+  const lcsChars = [];
+  let i = m, j = n;
+  while (i > 0 && j > 0) {
+    path.push({ i, j });
+    if (text1[i - 1] === text2[j - 1]) {
+      lcsCells.push({ i, j });
+      lcsChars.push(text1[i - 1]);
+      i--; j--;
+    } else if (dp[i - 1][j] >= dp[i][j - 1]) {
+      i--;
+    } else {
+      j--;
+    }
+  }
+  const lcs = lcsChars.reverse().join('');
+
+  events.push(snap({
+    type: 'trace',
+    path, lcsCells, lcs,
+    title: '回溯恢复一种最长公共子序列',
+    desc: `从右下角 dp[${m}][${n}] = ${dp[m][n]} 出发：字符相等时收录该字符并同时往左上退；` +
+          `否则朝 dp 值较大的方向退。紫色格子为回溯路径，★ 标记真正收录进答案的格子。`
+  }));
+
+  events.push(snap({
+    type: 'done',
+    path, lcsCells, lcs,
+    title: '完成 🎉',
+    desc: `最长公共子序列长度为 <b>${dp[m][n]}</b>，一种方案是 <b>"${lcs}"</b>。` +
+          `注意子序列不要求连续，只要求保持原字符串中的相对顺序。`
+  }));
+
+  return events;
+}
+
+/* =========================================================
+   2. 渲染
+   ========================================================= */
+
+/* ---- 两个字符串 ---- */
+function renderStrings(ev) {
+  const c1 = document.getElementById('chars1');
+  const c2 = document.getElementById('chars2');
+  const t1 = state.text1, t2 = state.text2;
+
+  const activeIdx1 = (ev && ev.type === 'cell') ? ev.i - 1 : -1;
+  const activeIdx2 = (ev && ev.type === 'cell') ? ev.j - 1 : -1;
+
+  const traceSet1 = new Set();
+  const traceSet2 = new Set();
+  if (ev && ev.path) {
+    for (const p of ev.path) {
+      traceSet1.add(p.i - 1);
+      traceSet2.add(p.j - 1);
+    }
+  }
+
+  let h1 = '';
+  for (let k = 0; k < t1.length; k++) {
+    let cls = 'ch';
+    if (traceSet1.has(k)) cls += ' trace';
+    if (activeIdx1 === k) cls += ' active';
+    h1 += `<span class="${cls}">${t1[k]}</span>`;
+  }
+  let h2 = '';
+  for (let k = 0; k < t2.length; k++) {
+    let cls = 'ch';
+    if (traceSet2.has(k)) cls += ' trace';
+    if (activeIdx2 === k) cls += ' active';
+    h2 += `<span class="${cls}">${t2[k]}</span>`;
+  }
+
+  c1.innerHTML = h1 || '<span style="color:#cbd5e1;font-size:13px;">（空串）</span>';
+  c2.innerHTML = h2 || '<span style="color:#cbd5e1;font-size:13px;">（空串）</span>';
+}
+
+/* ---- ★ 状态转移方程高亮 ---- */
+function renderFormula(ev) {
+  const bEq = document.getElementById('branchEq');
+  const bNe = document.getElementById('branchNe');
+  const subst = document.getElementById('subst');
+
+  bEq.classList.remove('active-eq');
+  bNe.classList.remove('active-ne');
+
+  const m = state.text1.length, n = state.text2.length;
+
+  if (ev && ev.type === 'cell') {
+    const { i, j, equal } = ev;
+    const a = state.text1[i - 1];
+    const b = state.text2[j - 1];
+    const val = ev.dp[i][j];
+
+    if (equal) {
+      bEq.classList.add('active-eq');
+      const diag = ev.dp[i - 1][j - 1];
+      subst.innerHTML =
+        `当前格 <b>(${i}, ${j})</b>：'${a}' = '${b}'，走 <span class="good">相等分支</span> — ` +
+        `dp<sub>${i},${j}</sub> = dp<sub>${i - 1},${j - 1}</sub> + 1 = ${diag} + 1 = <b>${val}</b>`;
+    } else {
+      bNe.classList.add('active-ne');
+      const up = ev.dp[i - 1][j];
+      const left = ev.dp[i][j - 1];
+      const which = up > left ? '上方' : (left > up ? '左方' : '两者相等');
+      subst.innerHTML =
+        `当前格 <b>(${i}, ${j})</b>：'${a}' ≠ '${b}'，走 <span class="bad">不等分支</span> — ` +
+        `dp<sub>${i},${j}</sub> = max( dp<sub>${i - 1},${j}</sub>, dp<sub>${i},${j - 1}</sub> ) ` +
+        `= max(${up}, ${left}) = <b>${val}</b>（取${which}）`;
+    }
+    return;
+  }
+
+  if (ev && (ev.type === 'trace' || ev.type === 'done')) {
+    subst.innerHTML =
+      `回溯从 dp<sub>${m},${n}</sub> = <b>${ev.dp[m][n]}</b> 出发，沿“字符相等就同时往左上退”的路径，` +
+      `收录得到 "<b>${ev.lcs}</b>"。`;
+    return;
+  }
+
+  subst.innerHTML =
+    `边界：dp<sub>0,j</sub> = dp<sub>i,0</sub> = 0；最终答案 = dp<sub>${m},${n}</sub>。`;
+}
+
+/* ---- DP 表 ---- */
+function renderTable(ev) {
+  const wrap = document.getElementById('tableWrap');
+  const t1 = state.text1, t2 = state.text2;
+  const m = t1.length, n = t2.length;
+
+  if (!ev) { wrap.innerHTML = ''; return; }
+
+  const traceSet = new Set();
+  const lcsSet = new Set();
+  if (ev.path) {
+    for (const p of ev.path) traceSet.add(`${p.i}_${p.j}`);
+  }
+  if (ev.lcsCells) {
+    for (const p of ev.lcsCells) lcsSet.add(`${p.i}_${p.j}`);
+  }
+
+  const activeRow = (ev.type === 'cell') ? ev.i : -1;
+  const activeCol = (ev.type === 'cell') ? ev.j : -1;
+
+  let html = '<table class="dp">';
+
+  /* 表头 */
+  html += '<thead><tr>';
+  html += '<th class="corner">i\\j</th>';
+  html += `<th class="${activeCol === 0 ? 'col-active' : ''}">ε</th>`;
+  for (let j = 1; j <= n; j++) {
+    const cls = activeCol === j ? 'col-active' : '';
+    html += `<th class="${cls}">${t2[j - 1]}</th>`;
+  }
+  html += '</tr></thead><tbody>';
+
+  /* 表体 */
+  for (let i = 0; i <= m; i++) {
+    html += '<tr>';
+    const rowLabel = i === 0 ? 'ε' : t1[i - 1];
+    const rowCls = activeRow === i ? 'row-active' : '';
+    html += `<th class="${rowCls}">${rowLabel}</th>`;
+
+    for (let j = 0; j <= n; j++) {
+      const key = `${i}_${j}`;
+      const isFilled = ev.filled[i][j];
+      const isCurr = (ev.type === 'cell' && ev.i === i && ev.j === j);
+      const dep = (ev.type === 'cell') ? ev.deps.find(d => d.i === i && d.j === j) : null;
+      const isTrace = traceSet.has(key);
+      const isLcs = lcsSet.has(key);
+
+      let cls = 'cell';
+      if (isFilled) cls += ' filled';
+      if (dep) cls += (dep.kind === 'diag' ? ' dep dep-diag' : ' dep');
+      if (isCurr) cls += ' current';
+      if (isTrace && !isCurr) cls += ' trace';
+      if (isLcs && !isCurr)   cls += ' trace-lcs';
+
+      const show = isFilled ? ev.dp[i][j] : '';
+      html += `<td class="${cls}">${show}</td>`;
+    }
+    html += '</tr>';
+  }
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+/* ---- 结果摘要 ---- */
+function renderResult(ev) {
+  const resLen = document.getElementById('resLen');
+  const resLcs = document.getElementById('resLcs');
+
+  if (ev && (ev.type === 'trace' || ev.type === 'done')) {
+    resLen.textContent = ev.dp[state.text1.length][state.text2.length];
+    resLcs.textContent = `"${ev.lcs}"`;
+  } else {
+    resLen.textContent = '—';
+    resLcs.textContent = '—';
+  }
+}
+
+/* ---- 消息面板 ---- */
+function renderMsg(ev) {
+  document.getElementById('msgTitle').innerHTML = ev ? ev.title : '准备开始';
+  document.getElementById('msgBody').innerHTML = ev
+    ? ev.desc
+    : '点击「下一步」，从左上角开始逐格计算 <code>dp[i][j]</code>。';
+
+  const badges = { start: '▶', cell: '·', trace: '↩', done: '🎉' };
+  document.getElementById('msgBadge').textContent = ev ? (badges[ev.type] || '·') : '▶';
+
+  const total = state.events.length;
+  const pct = total > 1 ? (state.idx / (total - 1)) * 100 : 0;
+  document.getElementById('bar').style.width = pct + '%';
+}
+
+function updateButtons() {
+  document.getElementById('btnNext').disabled  = state.idx >= state.events.length - 1;
+  document.getElementById('btnPrev').disabled  = state.idx <= 0;
+  document.getElementById('btnReset').disabled = state.idx === 0;
+}
+
+function render() {
+  const ev = state.events[state.idx];
+  renderStrings(ev);
+  renderFormula(ev);   /* ★ 新增 */
+  renderTable(ev);
+  renderResult(ev);
+  renderMsg(ev);
+  updateButtons();
+}
+
+/* =========================================================
+   3. 交互
+   ========================================================= */
+function loadStrings(s1, s2) {
+  stopPlay();
+  state.text1 = s1;
+  state.text2 = s2;
+  state.events = buildEvents(s1, s2);
+  state.idx = 0;
+  render();
+}
+
+function nextStep() {
+  if (state.idx < state.events.length - 1) {
+    state.idx++;
+    render();
+  }
+}
+
+function prevStep() {
+  if (state.idx > 0) {
+    state.idx--;
+    render();
+  }
+}
+
+function stopPlay() {
+  state.playing = false;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  document.getElementById('btnPlay').textContent = '自动播放';
+}
+
+function togglePlay() {
+  if (state.playing) { stopPlay(); return; }
+
+  if (state.idx >= state.events.length - 1) {
+    state.idx = 0;
+    render();
+  }
+
+  state.playing = true;
+  document.getElementById('btnPlay').textContent = '暂停';
+  state.timer = setInterval(() => {
+    if (state.idx < state.events.length - 1) {
+      state.idx++;
+      render();
+    } else {
+      stopPlay();
+    }
+  }, 900);
+}
+
+function applyInput() {
+  const s1 = document.getElementById('in1').value.trim();
+  const s2 = document.getElementById('in2').value.trim();
+  if (s1.length > 14 || s2.length > 14) {
+    alert('为了演示清晰，请把字符串长度控制在 14 以内。');
+    return;
+  }
+  if (/[^a-zA-Z0-9]/.test(s1) || /[^a-zA-Z0-9]/.test(s2)) {
+    alert('请输入只包含字母或数字的字符串。');
+    return;
+  }
+  loadStrings(s1, s2);
+}
+
+/* =========================================================
+   4. 绑定 & 启动
+   ========================================================= */
+document.getElementById('btnNext').addEventListener('click', nextStep);
+document.getElementById('btnPrev').addEventListener('click', prevStep);
+document.getElementById('btnPlay').addEventListener('click', togglePlay);
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopPlay();
+  state.idx = 0;
+  render();
+});
+
+document.getElementById('btnApply').addEventListener('click', applyInput);
+
+document.getElementById('in1').addEventListener('keydown', e => {
+  if (e.key === 'Enter') applyInput();
+});
+document.getElementById('in2').addEventListener('keydown', e => {
+  if (e.key === 'Enter') applyInput();
+});
+
+/* 键盘快捷键 */
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') nextStep();
+  if (e.key === 'ArrowLeft')  prevStep();
+  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+});
+
+/* 初始化 */
+loadStrings('abcde', 'ace');
+</script>
+</body>
+</html>
