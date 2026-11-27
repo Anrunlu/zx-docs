@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>买卖股票的最佳时机 I · 动态演示</title>
+<style>
+  * { box-sizing: border-box; }
+
+  :root {
+    --ink: #0f172a;
+    --muted: #64748b;
+    --blue: #3b82f6;
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --indigo: #6366f1;
+    --purple: #8b5cf6;
+  }
+
+  body {
+    margin: 0;
+    padding: 34px 20px 90px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(1000px 480px at 50% -10%, #dbeafe 0%, transparent 70%),
+      linear-gradient(180deg, #f5f9ff 0%, #f8fafc 340px, #f8fafc 100%);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 1040px; margin: 0 auto; }
+
+  header h1 {
+    font-size: 28px;
+    margin: 0 0 8px;
+    letter-spacing: .3px;
+  }
+  header p {
+    margin: 0 0 24px;
+    color: var(--muted);
+    font-size: 14.5px;
+    line-height: 1.75;
+  }
+  header code {
+    background: #eef2ff;
+    color: #4338ca;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 13px;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 4px 24px rgba(15, 23, 42, .06), 0 1px 3px rgba(15, 23, 42, .04);
+  }
+
+  /* ---------- 控制栏 ---------- */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .controls label {
+    font-size: 13.5px;
+    color: #475569;
+    font-weight: 600;
+  }
+  input[type=text] {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 15px;
+    padding: 8px 12px;
+    width: 210px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    outline: none;
+    background: #fff;
+    color: var(--ink);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=text]:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .16);
+  }
+
+  button {
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 16px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, transform .06s;
+  }
+  button:hover:not(:disabled) { background: #f1f5f9; border-color: #94a3b8; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  button.primary {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(59, 130, 246, .28);
+  }
+  button.primary:hover:not(:disabled) { background: #2563eb; border-color: #2563eb; }
+
+  .spacer { flex: 1 1 auto; }
+
+  /* ---------- 状态转移方程 ---------- */
+  .formula-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .formula-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #1e293b;
+    padding-left: 10px;
+    border-left: 4px solid var(--indigo);
+    line-height: 1.2;
+  }
+  .formula-note {
+    font-size: 12.5px;
+    color: #94a3b8;
+  }
+
+  .formula-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 19px;
+    font-weight: 700;
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #f5f3ff 0%, #eef2ff 100%);
+    border: 1px solid #e0e7ff;
+    color: #312e81;
+  }
+  .f-lhs { color: #4f46e5; }
+  .f-op  { color: #94a3b8; font-weight: 500; }
+  .f-fn  { color: #7c3aed; }
+  .f-paren { color: #94a3b8; font-weight: 500; }
+  .f-a   { color: #0891b2; }
+  .f-b   { color: #059669; }
+  .f-comma { color: #94a3b8; }
+
+  .formula-cond {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #64748b;
+    line-height: 1.7;
+  }
+  .formula-cond code {
+    font-family: ui-monospace, monospace;
+    background: #f1f5f9;
+    color: #4338ca;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 12.5px;
+  }
+
+  .subst {
+    margin-top: 14px;
+    padding: 13px 16px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    border-radius: 10px;
+    font-size: 14.5px;
+    color: #475569;
+    line-height: 2;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    transition: background .25s, border-color .25s;
+  }
+  .subst b { color: #0f172a; }
+  .subst .good { color: #059669; font-weight: 700; }
+  .subst .bad  { color: #dc2626; font-weight: 700; }
+  .subst .hl   { color: #b45309; font-weight: 700; }
+  .subst .plain {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+
+  /* ---------- 价格图表 ---------- */
+  #chartWrap { overflow-x: auto; }
+  .chart {
+    display: flex;
+    align-items: stretch;
+    gap: 14px;
+    height: 300px;
+    padding: 10px 8px 0;
+  }
+  .slot {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    min-width: max-content;
+  }
+  .price-tag {
+    font-family: ui-monospace, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: #64748b;
+    padding: 1px 7px;
+    border-radius: 6px;
+    transition: all .25s;
+  }
+  .slot-active .price-tag {
+    color: #b45309;
+    background: #fef3c7;
+  }
+  .bar {
+    width: 100%;
+    max-width: 62px;
+    border-radius: 8px 8px 3px 3px;
+    background: #dbe3ec;
+    transition: height .45s cubic-bezier(.4,0,.2,1),
+                background .3s ease,
+                box-shadow .3s ease;
+    position: relative;
+  }
+  .bar-min   { background: #a7f3d0; }
+  .bar-buy   { background: #6ee7b7; }
+  .bar-sell  { background: #c4b5fd; }
+  .bar-day {
+    box-shadow: 0 0 0 3px #f59e0b, 0 0 14px rgba(245, 158, 11, .45);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 3px #f59e0b, 0 0 14px rgba(245, 158, 11, .45); }
+    50%      { box-shadow: 0 0 0 3px #fbbf24, 0 0 22px rgba(245, 158, 11, .7); }
+  }
+  .day-label {
+    font-size: 12px;
+    color: #94a3b8;
+    font-weight: 600;
+    transition: color .25s;
+  }
+  .slot-active .day-label { color: #b45309; font-weight: 800; }
+
+  /* ---------- 最优交易横幅 ---------- */
+  .deal-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px 28px;
+    padding: 14px 4px 2px;
+    font-size: 14.5px;
+    color: #475569;
+  }
+  .deal-item { display: inline-flex; align-items: center; gap: 7px; }
+  .deal-chip {
+    font-family: ui-monospace, monospace;
+    font-weight: 700;
+    padding: 3px 11px;
+    border-radius: 7px;
+    font-size: 14px;
+  }
+  .chip-buy  { background: #d1fae5; color: #047857; }
+  .chip-sell { background: #ede9fe; color: #6d28d9; }
+  .chip-profit {
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 16px;
+  }
+
+  /* ---------- DP 表格 ---------- */
+  .table-wrap { overflow-x: auto; padding: 4px; }
+
+  table.dp {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: 100%;
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, monospace;
+  }
+  table.dp th, table.dp td {
+    border-bottom: 1px solid #eef2f7;
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 14.5px;
+    transition: background .2s, color .2s;
+  }
+  table.dp thead th {
+    background: #f1f5f9;
+    color: #475569;
+    font-weight: 700;
+    font-size: 13px;
+    border-top: 1px solid #eef2f7;
+  }
+  table.dp thead th:first-child { border-radius: 8px 0 0 0; }
+  table.dp thead th:last-child  { border-radius: 0 8px 0 0; }
+  table.dp tbody td { color: #334155; }
+  table.dp tbody tr.row-active td {
+    background: #fef3c7;
+    color: #92400e;
+    font-weight: 700;
+  }
+  table.dp td.col-profit { color: #059669; font-weight: 600; }
+  table.dp td.col-dp { color: #4338ca; font-weight: 700; }
+  table.dp tbody tr.row-active td.col-profit { color: #047857; }
+  table.dp tbody tr.row-active td.col-dp { color: #3730a3; }
+
+  /* ---------- 图例 ---------- */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 14px 4px 0;
+    font-size: 12.5px;
+    color: #64748b;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+  }
+  .sw-plain { background: #dbe3ec; }
+  .sw-min   { background: #a7f3d0; }
+  .sw-buy   { background: #6ee7b7; }
+  .sw-sell  { background: #c4b5fd; }
+  .sw-day   { background: #fcd34d; }
+
+  /* ---------- 消息面板 ---------- */
+  .msg { display: flex; gap: 16px; align-items: flex-start; }
+  .msg-badge {
+    flex: 0 0 auto;
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: var(--blue);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 16px;
+    margin-top: 2px;
+  }
+  .msg-title {
+    font-weight: 700;
+    font-size: 15.5px;
+    margin-bottom: 6px;
+    color: #1e293b;
+  }
+  .msg-body {
+    font-size: 14.5px;
+    line-height: 1.8;
+    color: #475569;
+    min-height: 56px;
+  }
+  .msg-body b { color: #0f172a; }
+  .msg-body .good { color: #059669; font-weight: 700; }
+  .msg-body .bad  { color: #dc2626; font-weight: 700; }
+  .msg-body .hl   { color: #b45309; font-weight: 700; }
+  .msg-body code {
+    background: #f1f5f9;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 13px;
+    color: #4338ca;
+    font-family: ui-monospace, monospace;
+  }
+
+  .progress {
+    margin-top: 14px;
+    height: 5px;
+    background: #eef2f7;
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress > i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, #60a5fa, #6366f1);
+    border-radius: 99px;
+    transition: width .3s ease;
+  }
+
+  .empty-hint {
+    padding: 40px 0;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 15px;
+  }
+
+  @media (max-width: 640px) {
+    .chart { gap: 8px; height: 240px; }
+    .formula-main { font-size: 15.5px; }
+    .price-tag { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>买卖股票的最佳时机 I · 动态演示</h1>
+    <p>
+      最多完成一次买卖，买入日必须早于卖出日。交易日从 0 编号，<code>dp[i]</code>
+      表示下标 0 到 <code>i</code>（含当天）能获得的最大利润。每天比较此前的最优利润和今天的候选差额。
+    </p>
+  </header>
+
+  <!-- 控制栏 -->
+  <div class="card">
+    <div class="controls">
+      <label for="inPrices">prices</label>
+      <input id="inPrices" type="text" value="7,1,5,3,6,4" spellcheck="false">
+      <button class="primary" id="btnApply">应用</button>
+      <div class="spacer"></div>
+      <button id="btnPrev">← 上一步</button>
+      <button class="primary" id="btnNext">下一步 →</button>
+      <button id="btnPlay">自动播放</button>
+      <button id="btnReset">重置</button>
+    </div>
+  </div>
+
+  <!-- ★ 状态转移方程 -->
+  <div class="card">
+    <div class="formula-head">
+      <span class="formula-title">状态转移方程</span>
+      <span class="formula-note">dp[i] 表示截至下标 i 的最大利润，共考虑 i + 1 个交易日</span>
+    </div>
+
+    <div class="formula-main">
+      <span class="f-lhs">dp[i]</span>
+      <span class="f-op">=</span>
+      <span class="f-fn">max</span>
+      <span class="f-paren">(</span>
+      <span class="f-a">dp[i−1]</span>
+      <span class="f-comma">,</span>
+      <span class="f-b">prices[i] − minPrice</span>
+      <span class="f-paren">)</span>
+    </div>
+
+    <div class="formula-cond">
+      <code>minPrice</code> 是下标 0 到 i（含当天）的最低价。
+      有交易日时，<code>dp[0] = 0</code>，最终答案为 <code>dp[n−1]</code>。
+      <br>
+      今天刷新最低价时，候选差额为 0。差额超过此前的最大利润时，才记录一笔新的最优交易。
+    </div>
+
+    <div class="subst" id="subst">
+      <span class="plain">点击「下一步」开始，把具体数值代入方程。</span>
+    </div>
+  </div>
+
+  <!-- 价格图表 -->
+  <div class="card">
+    <div id="chartWrap">
+      <div class="chart" id="chart"></div>
+    </div>
+    <div class="deal-bar" id="dealBar"></div>
+    <div class="legend">
+      <span><i class="sw sw-plain"></i>普通交易日</span>
+      <span><i class="sw sw-min"></i>历史最低价</span>
+      <span><i class="sw sw-buy"></i>当前最优买入日</span>
+      <span><i class="sw sw-sell"></i>当前最优卖出日</span>
+      <span><i class="sw sw-day"></i>正在计算的日子</span>
+    </div>
+  </div>
+
+  <!-- DP 表格 -->
+  <div class="card">
+    <div class="table-wrap" id="tableWrap"></div>
+  </div>
+
+  <!-- 消息面板 -->
+  <div class="card">
+    <div class="msg">
+      <div class="msg-badge" id="msgBadge">▶</div>
+      <div style="flex:1">
+        <div class="msg-title" id="msgTitle">准备开始</div>
+        <div class="msg-body" id="msgBody">
+          点击「下一步」，逐天计算 <code>minPrice</code> 与 <code>dp[i]</code>。
+        </div>
+        <div class="progress"><i id="bar"></i></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* =========================================================
+   状态
+   ========================================================= */
+const state = {
+  prices: [7, 1, 5, 3, 6, 4],
+  events: [],
+  idx: 0,
+  playing: false,
+  timer: null,
+};
+
+/* =========================================================
+   1. 预生成事件
+   ========================================================= */
+function buildEvents(prices) {
+  const n = prices.length;
+  const events = [];
+
+  /* ----- 空数组 ----- */
+  if (n === 0) {
+    events.push({
+      type: 'done', day: -1,
+      dp: [],
+      minPrice: 0, minIdx: -1,
+      maxProfit: 0, bestBuy: -1, bestSell: -1,
+      title: '空数组',
+      desc: '没有任何交易日，无法完成买卖，返回 <b>0</b>。'
+    });
+    return events;
+  }
+
+  /* ----- 只有一天 ----- */
+  if (n === 1) {
+    events.push({
+      type: 'done', day: 0,
+      dp: [0],
+      minPrice: prices[0], minIdx: 0,
+      maxProfit: 0, bestBuy: -1, bestSell: -1,
+      title: '只有一天',
+      desc: `只有第 0 天一天，无法「买入后卖出」，返回 <b>0</b>。`
+    });
+    return events;
+  }
+
+  /* ----- 正常流程 ----- */
+  const dp = new Array(n).fill(0);
+  let minPrice = prices[0];
+  let minIdx = 0;
+  let maxProfit = 0;
+  let bestBuy = -1, bestSell = -1;
+
+  events.push({
+    type: 'init', day: 0,
+    dp: [...dp],
+    minPrice, minIdx,
+    maxProfit: 0,
+    bestBuy: -1, bestSell: -1,
+    title: '初始化',
+    desc: `第 0 天价格为 <b>${prices[0]}</b>，它就是当前的最低买入价，` +
+          `所以 <code>minPrice = ${prices[0]}</code>。` +
+          `此时还没有任何交易，<code>dp[0] = 0</code>。`
+  });
+
+  for (let i = 1; i < n; i++) {
+    const p = prices[i];
+    const prevMin = minPrice;
+
+    /* --- 更新最低价 --- */
+    const minChanged = p < minPrice;
+    if (minChanged) {
+      minPrice = p;
+      minIdx = i;
+    }
+
+    /* --- 计算 dp[i] --- */
+    const prevDp = dp[i - 1];
+    const candidate = p - minPrice;
+    const improved = candidate > prevDp;
+
+    if (improved) {
+      dp[i] = candidate;
+      maxProfit = candidate;
+      bestBuy = minIdx;
+      bestSell = i;
+    } else {
+      dp[i] = prevDp;
+    }
+
+    /* --- 组织描述 --- */
+    let d = '';
+    if (minChanged) {
+      d += `今天价格 <b>${p}</b> 比之前的最低价 <b>${prevMin}</b> 更低，` +
+           `<span class="good">更新 minPrice = ${p}</span>，记下新的候选买入日。<br>`;
+    } else {
+      d += `今天价格 <b>${p}</b> 不低于当前最低价 <b>${minPrice}</b>，` +
+           `<code>minPrice</code> 保持为 ${minPrice}（最低价出现在下标 ${minIdx}）。<br>`;
+    }
+    d += `今天的候选差额为 <code>${p} − ${minPrice} = ${candidate}</code>，` +
+         `与昨天的 <code>dp[${i - 1}] = ${prevDp}</code> 比较：`;
+    if (improved) {
+      d += `<span class="good">${candidate} 更大</span>，` +
+           `所以 <code>dp[${i}] = ${dp[i]}</code>，` +
+           `并记下最优交易：第 <b>${minIdx}</b> 天买入、第 <b>${i}</b> 天卖出。`;
+    } else {
+      d += `${candidate} 没有超过它，<code>dp[${i}] = ${dp[i]}</code> 保持不变。`;
+    }
+
+    events.push({
+      type: 'day', day: i,
+      dp: [...dp],
+      minPrice, minIdx, prevMin, minChanged,
+      candidate, prevDp, dpVal: dp[i], improved,
+      maxProfit, bestBuy, bestSell,
+      title: `第 ${i} 天：prices[${i}] = ${p}`,
+      desc: d
+    });
+  }
+
+  /* ----- 完成 ----- */
+  let doneDesc;
+  if (maxProfit > 0) {
+    doneDesc = `最终最大利润为 <b>${maxProfit}</b>。` +
+               `对应第 <b>${bestBuy}</b> 天买入（价格 ${prices[bestBuy]}）、` +
+               `第 <b>${bestSell}</b> 天卖出（价格 ${prices[bestSell]}）。`;
+  } else {
+    doneDesc = `整个区间里，任一天的卖价都没有超过此前的最低买价，最大利润为 <b>0</b>。`;
+  }
+
+  events.push({
+    type: 'done', day: n - 1,
+    dp: [...dp],
+    minPrice, minIdx,
+    maxProfit, bestBuy, bestSell,
+    title: '完成 🎉',
+    desc: doneDesc
+  });
+
+  return events;
+}
+
+/* =========================================================
+   2. 渲染
+   ========================================================= */
+
+/* ---- 价格图表 ---- */
+function renderChart(ev) {
+  const chart = document.getElementById('chart');
+  const prices = state.prices;
+  const n = prices.length;
+
+  if (n === 0) {
+    chart.innerHTML = '<div class="empty-hint" style="width:100%">空数组，没有可展示的价格</div>';
+    return;
+  }
+
+  const maxPrice = Math.max(...prices) || 1;
+  const MAX_H = 190;
+
+  let html = '';
+  for (let i = 0; i < n; i++) {
+    const h = Math.max(10, (prices[i] / maxPrice) * MAX_H);
+
+    let cls = 'bar';
+    if (ev) {
+      if (ev.minIdx === i)   cls += ' bar-min';
+      if (ev.bestBuy === i)  cls += ' bar-buy';
+      if (ev.bestSell === i) cls += ' bar-sell';
+      if (ev.day === i)      cls += ' bar-day';
+    }
+
+    const slotActive = (ev && ev.day === i) ? ' slot-active' : '';
+
+    html += `<div class="slot${slotActive}">`;
+    html += `  <div class="price-tag">${prices[i]}</div>`;
+    html += `  <div class="${cls}" style="height:${h.toFixed(1)}px"></div>`;
+    html += `  <div class="day-label">第${i}天</div>`;
+    html += `</div>`;
+  }
+  chart.innerHTML = html;
+}
+
+/* ---- 最优交易横幅 ---- */
+function renderDeal(ev) {
+  const bar = document.getElementById('dealBar');
+  const prices = state.prices;
+
+  if (!ev) { bar.innerHTML = ''; return; }
+
+  if (ev.maxProfit > 0 && ev.bestBuy >= 0 && ev.bestSell >= 0) {
+    bar.innerHTML =
+      `<span class="deal-item">买入 <span class="deal-chip chip-buy">第${ev.bestBuy}天 · ${prices[ev.bestBuy]}</span></span>` +
+      `<span class="deal-item">卖出 <span class="deal-chip chip-sell">第${ev.bestSell}天 · ${prices[ev.bestSell]}</span></span>` +
+      `<span class="deal-item">利润 <span class="deal-chip chip-profit">${ev.maxProfit}</span></span>`;
+  } else if (ev.type === 'done' || ev.type === 'init') {
+    bar.innerHTML = `<span class="deal-item">当前最大利润 <span class="deal-chip chip-profit">0</span></span>`;
+  } else {
+    bar.innerHTML = `<span class="deal-item">当前最大利润 <span class="deal-chip chip-profit">${ev.maxProfit}</span></span>`;
+  }
+}
+
+/* ---- ★ 状态转移方程代入 ---- */
+function renderFormula(ev) {
+  const subst = document.getElementById('subst');
+  const prices = state.prices;
+  const n = prices.length;
+
+  if (!ev || ev.type === 'init') {
+    if (n === 0) {
+      subst.innerHTML = '<span class="plain">空数组，直接返回 <b>0</b>。</span>';
+      return;
+    }
+    subst.innerHTML =
+      `<span class="plain">初始：<code>minPrice = ${prices[0]}</code>，<code>dp[0] = 0</code>。` +
+      `接下来从第 1 天开始逐日代入方程。</span>`;
+    return;
+  }
+
+  if (ev.type === 'day') {
+    const i = ev.day;
+    const p = prices[i];
+    const color = ev.improved ? '#059669' : '#334155';
+    const tag = ev.improved
+      ? '  <span class="good">← 变大，更新最优交易</span>'
+      : '  <span style="color:#94a3b8">← 未超过，保持原值</span>';
+
+    subst.innerHTML =
+      `第 <b>${i}</b> 天：prices[${i}] = <b>${p}</b>，minPrice = <b>${ev.minPrice}</b><br>` +
+      `dp[${i}] = max( dp[${i - 1}], prices[${i}] − minPrice )<br>` +
+      `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= max( <b>${ev.prevDp}</b>, ${p} − ${ev.minPrice} )<br>` +
+      `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= max( ${ev.prevDp}, <b>${ev.candidate}</b> )<br>` +
+      `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;= <b style="color:${color};font-size:16px">${ev.dpVal}</b>${tag}`;
+    return;
+  }
+
+  if (ev.type === 'done') {
+    if (n === 0) {
+      subst.innerHTML = '<span class="plain">空数组，返回 <b>0</b>。</span>';
+      return;
+    }
+    subst.innerHTML =
+      `计算完毕，最终 <b>dp[${n - 1}] = ${ev.maxProfit}</b> 就是答案。` +
+      (ev.maxProfit > 0
+        ? `<br><span class="plain">对应第 ${ev.bestBuy} 天买入、第 ${ev.bestSell} 天卖出。</span>`
+        : `<br><span class="plain">所有交易均无利可图，返回 0。</span>`);
+  }
+}
+
+/* ---- DP 表格 ---- */
+function renderTable(ev) {
+  const wrap = document.getElementById('tableWrap');
+  const prices = state.prices;
+  const n = prices.length;
+
+  if (n === 0 || !ev) {
+    wrap.innerHTML = '<div class="empty-hint">暂无数据</div>';
+    return;
+  }
+
+  /* 预先计算每天的前缀最低价（静态） */
+  const minPriceArr = [];
+  let cur = Infinity;
+  for (let i = 0; i < n; i++) {
+    cur = Math.min(cur, prices[i]);
+    minPriceArr.push(cur);
+  }
+
+  const upto = (ev.day !== undefined && ev.day >= 0) ? ev.day : -1;
+
+  let html = '<table class="dp"><thead><tr>' +
+    '<th>天 i</th><th>prices[i]</th><th>minPrice</th>' +
+    '<th>候选差额</th><th>dp[i]</th>' +
+    '</tr></thead><tbody>';
+
+  for (let i = 0; i < n; i++) {
+    const active = (ev.day === i) ? ' class="row-active"' : '';
+
+    if (i > upto) {
+      html += `<tr${active}><td>${i}</td><td>${prices[i]}</td>` +
+              `<td>·</td><td>·</td><td>·</td></tr>`;
+    } else {
+      const mp = minPriceArr[i];
+      const profit = prices[i] - mp;
+      const dpVal = (ev.dp && ev.dp[i] !== undefined) ? ev.dp[i] : '·';
+      html += `<tr${active}><td>${i}</td><td>${prices[i]}</td>` +
+              `<td>${mp}</td>` +
+              `<td class="col-profit">${profit}</td>` +
+              `<td class="col-dp">${dpVal}</td></tr>`;
+    }
+  }
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+/* ---- 消息面板 ---- */
+function renderMsg(ev) {
+  document.getElementById('msgTitle').innerHTML = ev ? ev.title : '准备开始';
+  document.getElementById('msgBody').innerHTML = ev
+    ? ev.desc
+    : '点击「下一步」，逐天计算 <code>minPrice</code> 与 <code>dp[i]</code>。';
+
+  const badges = {
+    init: '▶', day: '·', done: '🎉'
+  };
+  document.getElementById('msgBadge').textContent =
+    ev ? (badges[ev.type] || '·') : '▶';
+
+  const total = state.events.length;
+  const pct = total > 1 ? (state.idx / (total - 1)) * 100 : 0;
+  document.getElementById('bar').style.width = pct + '%';
+}
+
+function updateButtons() {
+  document.getElementById('btnNext').disabled  = state.idx >= state.events.length - 1;
+  document.getElementById('btnPrev').disabled  = state.idx <= 0;
+  document.getElementById('btnReset').disabled = state.idx === 0;
+}
+
+function render() {
+  const ev = state.events[state.idx];
+  renderChart(ev);
+  renderDeal(ev);
+  renderFormula(ev);
+  renderTable(ev);
+  renderMsg(ev);
+  updateButtons();
+}
+
+/* =========================================================
+   3. 交互
+   ========================================================= */
+function loadPrices(arr) {
+  stopPlay();
+  state.prices = arr;
+  state.events = buildEvents(arr);
+  state.idx = 0;
+  render();
+}
+
+function nextStep() {
+  if (state.idx < state.events.length - 1) {
+    state.idx++;
+    render();
+  }
+}
+
+function prevStep() {
+  if (state.idx > 0) {
+    state.idx--;
+    render();
+  }
+}
+
+function stopPlay() {
+  state.playing = false;
+  if (state.timer) { clearInterval(state.timer); state.timer = null; }
+  document.getElementById('btnPlay').textContent = '自动播放';
+}
+
+function togglePlay() {
+  if (state.playing) { stopPlay(); return; }
+
+  if (state.idx >= state.events.length - 1) {
+    state.idx = 0;
+    render();
+  }
+
+  state.playing = true;
+  document.getElementById('btnPlay').textContent = '暂停';
+  state.timer = setInterval(() => {
+    if (state.idx < state.events.length - 1) {
+      state.idx++;
+      render();
+    } else {
+      stopPlay();
+    }
+  }, 1100);
+}
+
+function applyInput() {
+  const raw = document.getElementById('inPrices').value.trim();
+  if (raw === '') { loadPrices([]); return; }
+
+  const nums = raw.split(/[\s,，]+/).filter(Boolean).map(Number);
+  if (nums.some(x => !Number.isSafeInteger(x))) {
+    alert('请输入用逗号分隔的非负整数，例如：7,1,5,3,6,4');
+    return;
+  }
+  if (nums.length > 12) {
+    alert('为了演示清晰，请把天数控制在 12 以内。');
+    return;
+  }
+  if (nums.some(x => x < 0)) {
+    alert('股票价格不能为负数。');
+    return;
+  }
+  loadPrices(nums);
+}
+
+/* =========================================================
+   4. 绑定 & 启动
+   ========================================================= */
+document.getElementById('btnNext').addEventListener('click', nextStep);
+document.getElementById('btnPrev').addEventListener('click', prevStep);
+document.getElementById('btnPlay').addEventListener('click', togglePlay);
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopPlay();
+  state.idx = 0;
+  render();
+});
+
+document.getElementById('btnApply').addEventListener('click', applyInput);
+
+document.getElementById('inPrices').addEventListener('keydown', e => {
+  if (e.key === 'Enter') applyInput();
+});
+
+/* 键盘快捷键 */
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') nextStep();
+  if (e.key === 'ArrowLeft')  prevStep();
+  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+});
+
+/* 初始化 */
+loadPrices([7, 1, 5, 3, 6, 4]);
+</script>
+</body>
+</html>
