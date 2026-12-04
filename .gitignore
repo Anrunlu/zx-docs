@@ -1,5 +1,17 @@
-
 node_modules/
 src/.vuepress/.cache/
 src/.vuepress/.temp/
 src/.vuepress/dist/
+
+# 本地 npm 缓存与日志（约 42MB，不应进入仓库）
+.npm-cache/
+*.log
+
+# Python 字节码缓存
+__pycache__/
+*.pyc
+
+# macOS 文件系统元数据
+.DS_Store
+**/.DS_Store
+._*
