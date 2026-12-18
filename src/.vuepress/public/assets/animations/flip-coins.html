@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>翻硬币 · 从左到右的贪心演示</title>
+  <link rel="stylesheet" href="./algorithm-player.css">
+  <style>
+    .coin-input-form {
+      flex: 1 1 470px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+
+    .coin-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .coin-field label { flex-shrink: 0; }
+    .coin-field input[type="text"] {
+      flex: 1 1 0;
+      width: 0;
+      max-width: none;
+      min-width: 0;
+    }
+
+    #coinBoard { min-width: 0; }
+
+    .coin-grid {
+      --index-height: 26px;
+      --target-height: 59px;
+      --current-height: 66px;
+      --mark-height: 24px;
+      display: grid;
+      grid-template-columns: 53px repeat(var(--count), minmax(36px, 1fr));
+      min-width: calc(53px + var(--count) * 40px);
+      gap: 4px;
+      align-items: stretch;
+      position: relative;
+      padding: 3px 0;
+    }
+
+    .coin-column, .row-labels {
+      display: grid;
+      grid-template-rows: var(--index-height) var(--target-height) var(--current-height) var(--mark-height);
+      align-items: center;
+      justify-items: center;
+      min-width: 0;
+    }
+
+    .row-labels {
+      justify-items: start;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .coin-column {
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: #f7faf8;
+    }
+
+    .coin-column.locked { background: #e1f1e8; }
+    .coin-column.pair {
+      border-color: #e4c389;
+      background: #fff5e4;
+    }
+    .coin-column.locked.pair { background: #e1f1e8; }
+    .coin-column.active { border: 2px solid #ba842d; }
+    .coin-column.active.locked { border-color: #2d8a70; }
+    .coin-column.last-error { border: 2px solid #b44848; background: #f8e3e0; }
+
+    .coin-index {
+      color: var(--muted);
+      font: 650 13px var(--mono);
+    }
+
+    .coin-slot {
+      width: 100%;
+      min-width: 0;
+      display: grid;
+      place-items: center;
+      perspective: 320px;
+    }
+
+    .coin-face {
+      display: grid;
+      place-items: center;
+      position: relative;
+      width: min(100% - 6px, 48px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #f9e9c3;
+      border: 2px solid #d0a85c;
+      color: #855a21;
+      box-shadow: inset 0 0 0 3px #fff2d8, 0 1px 3px #6e55201f;
+      font: 750 24px/1 var(--mono);
+      user-select: none;
+    }
+
+    .coin-face.reverse {
+      background: #d5eae2;
+      color: #2e6659;
+      border-color: #8eb8a7;
+      box-shadow: inset 0 0 0 3px #e8f3ed, 0 1px 3px #264b3b1c;
+    }
+
+    .current-slot .coin-face {
+      width: min(100% - 4px, 56px);
+      font-size: 28px;
+    }
+
+    .coin-face.mismatch {
+      outline: 2px dashed #b44848;
+      outline-offset: 3px;
+    }
+
+    .coin-face.flipped {
+      box-shadow: inset 0 0 0 3px #ffffff9c, 0 0 0 3px #72bda8;
+    }
+
+    .coin-face.turning {
+      animation: turn-coin .36s ease-out;
+    }
+
+    @keyframes turn-coin {
+      from { transform: rotateY(-85deg) scale(.94); opacity: .5; }
+      to { transform: rotateY(0) scale(1); opacity: 1; }
+    }
+
+    .coin-mark {
+      min-height: 16px;
+      color: var(--primary);
+      font: 750 14px/1 var(--mono);
+      text-align: center;
+    }
+
+    .coin-mark.pending {
+      color: var(--red);
+      font-size: 12px;
+    }
+
+    .state-strings {
+      margin-top: 12px;
+      display: grid;
+      gap: 5px;
+    }
+
+    .string-line {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      align-items: baseline;
+      gap: 8px;
+      padding: 7px 9px;
+      background: #f6f9f7;
+      border-radius: 7px;
+      color: var(--muted);
+      font-size: 13px;
+      min-width: 0;
+    }
+
+    .string-line output {
+      color: var(--ink);
+      font: 650 14px/1.5 var(--mono);
+      overflow-wrap: anywhere;
+    }
+
+    #metrics { margin-top: 13px; }
+    #flipMetric[data-impossible="true"] {
+      background: var(--red-light);
+      border-color: #e4b1ae;
+    }
+    #flipMetric[data-impossible="true"] .metric-value { color: var(--red); }
+    #history td:nth-child(2), #history td:nth-child(4) { font-family: var(--mono); }
+
+    .empty-board {
+      min-height: 135px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      padding: 18px;
+      background: var(--soft);
+      border-radius: 9px;
+      text-align: center;
+    }
+
+    @media (max-width: 580px) {
+      .coin-input-form {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      .coin-field:first-child { grid-column: 1 / -1; }
+      .coin-grid {
+        --index-height: 23px;
+        --target-height: 45px;
+        --current-height: 50px;
+        --mark-height: 20px;
+        grid-template-columns: 37px repeat(var(--count), minmax(26px, 1fr));
+        min-width: calc(37px + var(--count) * 28px);
+        gap: 2px;
+      }
+      .row-labels { font-size: 11px; }
+      .coin-index { font-size: 11px; }
+      .coin-column { border-radius: 6px; }
+      .coin-face {
+        border-width: 1.5px;
+        width: min(100% - 3px, 43px);
+        font-size: clamp(15px, 4.5vw, 22px);
+      }
+      .current-slot .coin-face {
+        width: min(100% - 3px, 48px);
+        font-size: clamp(16px, 5vw, 24px);
+      }
+      .coin-face.mismatch { outline-offset: 1px; outline-width: 1.5px; }
+      .coin-face.flipped { box-shadow: inset 0 0 0 2px #fff8, 0 0 0 2px #72bda8; }
+    }
+  </style>
+</head>
+<body>
+<main class="container">
+  <header>
+    <h1>翻硬币 · 从左到右的贪心演示</h1>
+    <p>逐枚对照目标。当前硬币不同就翻转相邻的一对，已固定的位置以后保持一致。</p>
+  </header>
+
+  <section class="card" aria-label="播放控制">
+    <div class="controls">
+      <form class="input-form coin-input-form" id="inputForm" novalidate>
+        <div class="coin-field">
+          <label for="startInput">初始</label>
+          <input type="text" id="startInput" value="**********" autocomplete="off" spellcheck="false" aria-describedby="inputHint">
+        </div>
+        <div class="coin-field">
+          <label for="targetInput">目标</label>
+          <input type="text" id="targetInput" value="o****o****" autocomplete="off" spellcheck="false" aria-describedby="inputHint">
+        </div>
+        <button type="submit">应用</button>
+      </form>
+      <div class="playback">
+        <button type="button" id="btnPrev">← 上一步</button>
+        <button type="button" id="btnNext" class="primary">下一步 →</button>
+        <button type="button" id="btnPlay" aria-pressed="false">自动播放</button>
+        <button type="button" id="btnReset">重置</button>
+      </div>
+    </div>
+    <p id="inputError" class="input-error" role="alert" hidden></p>
+    <div class="seek-bar">
+      <label for="seekStep" id="stepLabel">0 / 0 步</label>
+      <input type="range" id="seekStep" min="0" max="0" value="0" step="1" aria-label="跳转到指定步骤">
+      <label class="speed-label" for="playSpeed">速度
+        <select id="playSpeed">
+          <option value="2000">慢速</option>
+          <option value="1100" selected>正常</option>
+          <option value="500">快速</option>
+        </select>
+      </label>
+    </div>
+    <p class="help" id="inputHint">使用 *（正面）与小写 o（反面），两串等长、最多 24 枚。点击图示后用 ← / → 单步、空格播放或暂停。</p>
+  </section>
+
+  <section class="card" aria-label="硬币状态">
+    <div class="event" role="status" aria-live="polite" aria-atomic="true">
+      <div class="event-heading">
+        <span class="phase" id="phase">初始化</span>
+        <h2 id="eventTitle">准备开始</h2>
+      </div>
+      <p id="eventText"></p>
+    </div>
+
+    <div class="scroll-area" id="coinBoard"></div>
+    <div class="legend">
+      <span><i class="swatch" style="background:#f9e9c3"></i>* 正面</span>
+      <span><i class="swatch" style="background:#d5eae2"></i>o 反面</span>
+      <span><i class="swatch" style="background:#e1f1e8"></i>已固定</span>
+      <span><i class="swatch" style="background:#fff5e4;border:2px solid #ba842d"></i>当前相邻对</span>
+      <span><i class="swatch" style="background:#fff;border:2px dashed #b44848"></i>与目标不同</span>
+    </div>
+    <div class="state-strings">
+      <div class="string-line"><span>当前串</span><output id="currentString"></output></div>
+      <div class="string-line"><span>目标串</span><output id="targetString"></output></div>
+    </div>
+
+    <div class="metric-grid" id="metrics">
+      <div class="metric">
+        <span class="metric-label">当前下标 i</span>
+        <output class="metric-value" id="position">—</output>
+      </div>
+      <div class="metric">
+        <span class="metric-label">已固定前缀</span>
+        <output class="metric-value" id="lockedCount">0</output>
+      </div>
+      <div class="metric">
+        <span class="metric-label">当前差异数</span>
+        <output class="metric-value" id="differenceCount">0</output>
+        <small id="parity">偶数</small>
+      </div>
+      <div class="metric emphasis" id="flipMetric">
+        <span class="metric-label" id="flipLabel">累计翻转次数</span>
+        <output class="metric-value" id="flipCount">0</output>
+        <small id="resultLabel"></small>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="section-heading">
+      <h2>逐位处理记录</h2>
+      <span class="muted">每处理一位便固定这一位</span>
+    </div>
+    <div class="scroll-area">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">下标 i</th>
+            <th scope="col">处理前</th>
+            <th scope="col">本次操作</th>
+            <th scope="col">处理后</th>
+            <th scope="col">累计翻转次数</th>
+          </tr>
+        </thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="./algorithm-player.js"></script>
+<script src="./flip-coins.js"></script>
+<script>mountFlipCoinsDemo();</script>
+</body>
+</html>

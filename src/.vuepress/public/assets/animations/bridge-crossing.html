@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>过河问题 · 贪心策略演示</title>
+  <link rel="stylesheet" href="./algorithm-player.css">
+  <style>
+    .bridge-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+      gap: 17px;
+      align-items: start;
+    }
+
+    .scene-panel, .plan-panel { min-width: 0; }
+
+    #sortedTimes {
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+    }
+
+    .bridge-scene {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(76px, .52fr) minmax(0, 1fr);
+      gap: 7px;
+      align-items: stretch;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .bank {
+      min-width: 0;
+      padding: 9px;
+      background: #f1f6ee;
+      border: 1px solid #d3e2d1;
+      border-radius: 11px;
+    }
+
+    .bank-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      font-weight: 750;
+    }
+
+    .bank-count {
+      color: var(--muted);
+      font: 600 11px var(--mono);
+    }
+
+    .torch-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      margin: 7px 0 9px;
+      padding: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #89510d;
+      background: #ffedbc;
+      border: 1px solid #e7c77a;
+      border-radius: 6px;
+      min-height: 25px;
+      position: relative;
+      z-index: 3;
+    }
+
+    .torch-marker.absent { visibility: hidden; }
+
+    .torch-icon {
+      display: inline-block;
+      width: 12px;
+      height: 10px;
+      background: #a86415;
+      clip-path: polygon(0 28%, 53% 28%, 100% 0, 100% 100%, 53% 72%, 0 72%);
+    }
+
+    .people-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--bank-cols), minmax(0, 1fr));
+      gap: 5px;
+      position: relative;
+    }
+
+    .person-slot { min-width: 0; min-height: 65px; }
+
+    .traveler {
+      position: relative;
+      z-index: 2;
+      min-width: 0;
+      min-height: 65px;
+      height: 100%;
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #c9d9d2;
+      border-radius: 8px;
+      background: #fff;
+      line-height: 1.25;
+      text-align: center;
+    }
+
+    .traveler.fast {
+      border-color: #7eb5a4;
+      background: #e2f3ed;
+    }
+
+    .traveler.slow {
+      border-color: #dfb66b;
+      background: #fff3de;
+    }
+
+    .traveler.settled {
+      border-color: #a2bdb1;
+      background: #d9e9df;
+    }
+
+    .traveler.moving {
+      border: 2px solid var(--primary);
+      box-shadow: 0 2px 7px #1a6b5030;
+    }
+
+    .traveler.returning {
+      border-color: var(--amber);
+      box-shadow: 0 2px 7px #a8641529;
+    }
+
+    .person-id { font: 650 10.5px/1.3 var(--mono); color: var(--muted); }
+
+    .person-time {
+      font: 750 21px/1.2 var(--mono);
+      color: #23473d;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .person-role {
+      min-height: 14px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .traveler.slow .person-role { color: #89510d; }
+    .traveler.fast .person-role, .traveler.settled .person-role { color: var(--primary-dark); }
+
+    .empty-bank {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: #697d72;
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    .river {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      min-height: 155px;
+      border: 1px solid #c3e1dc;
+      border-radius: 10px;
+      background:
+        repeating-linear-gradient(
+          0deg, #e0f0ed 0px, #e0f0ed 16px, #d6e9e5 17px, #e0f0ed 19px, #e0f0ed 27px
+        );
+      text-align: center;
+      overflow: visible;
+      padding: 7px 0;
+    }
+
+    .river-label {
+      font-size: 12px;
+      font-weight: 650;
+      color: #4f7870;
+    }
+
+    .bridge-deck {
+      width: 100%;
+      min-height: 35px;
+      display: grid;
+      place-items: center;
+      border-top: 3px solid #b5a083;
+      border-bottom: 3px solid #b5a083;
+      background: repeating-linear-gradient(90deg,#dfd0b5 0px,#dfd0b5 9px,#d4c3a6 10px,#dfd0b5 11px);
+      color: #4e583b;
+      font-size: 25px;
+      font-weight: 750;
+      line-height: 1;
+    }
+
+    .bridge-deck.out { color: var(--primary-dark); }
+    .bridge-deck.back { color: #89510d; }
+
+    .route-caption {
+      padding: 0 3px;
+      color: #365c52;
+      font-size: 11px;
+      font-weight: 650;
+      overflow-wrap: anywhere;
+    }
+
+    .bridge-metrics {
+      margin-top: 12px;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+    }
+
+    .bridge-metrics .metric { min-height: 68px; padding: 7px 9px; }
+    .bridge-metrics .metric-value { font-size: clamp(19px, 2.6vw, 24px); }
+
+    .strategy-grid { display: grid; gap: 9px; }
+
+    .strategy-card {
+      min-width: 0;
+      border: 1px solid var(--line);
+      background: #fafcfb;
+      padding: 10px 11px;
+      border-radius: 9px;
+    }
+
+    .strategy-card.selected {
+      border-color: #83bcaa;
+      background: #e9f6ef;
+    }
+
+    .strategy-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 3px 9px;
+    }
+
+    .strategy-name { font-size: 13px; font-weight: 700; }
+    .strategy-cost { font: 750 22px/1.25 var(--mono); color: var(--primary-dark); }
+
+    .strategy-marker {
+      color: var(--primary-dark);
+      background: #d3eddf;
+      border-radius: 4px;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .strategy-formula {
+      margin: 3px 0 7px;
+      color: #39534b;
+      font: 650 13px/1.5 var(--mono);
+      overflow-wrap: anywhere;
+    }
+
+    .trip-list { list-style: none; margin: 0; padding: 0; }
+
+    .trip-list li {
+      display: grid;
+      grid-template-columns: 15px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 4px;
+      font-size: 12px;
+      line-height: 1.4;
+      border-radius: 5px;
+      overflow-wrap: anywhere;
+    }
+
+    .trip-list li.completed { color: var(--muted); }
+    .trip-list li.current {
+      font-weight: 750;
+      color: var(--primary-dark);
+      background: #cde9d9;
+    }
+
+    .trip-list .cost { font: 650 12px var(--mono); white-space: nowrap; }
+    .trip-arrow { font: 750 13px var(--mono); }
+    .trip-arrow.back { color: var(--amber); }
+
+    .plan-empty {
+      padding: 17px 10px;
+      border: 1px dashed var(--line);
+      border-radius: 9px;
+      background: #f8fbf9;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 800px) {
+      .bridge-workspace { grid-template-columns: minmax(0, 1fr); }
+      .strategy-grid { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+    }
+
+    @media (max-width: 580px) {
+      .bridge-scene {
+        grid-template-columns: minmax(0,1fr) minmax(60px,.48fr) minmax(0,1fr);
+        gap: 4px;
+      }
+      .bank { padding: 5px; }
+      .people-grid {
+        grid-template-columns: repeat(var(--mobile-cols), minmax(0, 1fr));
+        gap: 3px;
+      }
+      .person-slot, .traveler { min-height: 57px; }
+      .person-time { font-size: 18px; }
+      .bank-heading { font-size: 12px; }
+      .bank-count { font-size: 10px; }
+      .bridge-deck { font-size: 21px; }
+      .bridge-metrics .metric-label { font-size: 10.5px; }
+      .strategy-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+<main class="container">
+  <header>
+    <h1>过河问题 · 贪心策略演示</h1>
+    <p>比较送走最慢两人的两种方案，再逐次移动人员与手电筒，观察每轮之后还剩下谁。</p>
+  </header>
+
+  <section class="card" aria-label="播放控制">
+    <div class="controls">
+      <form class="input-form" id="inputForm" novalidate>
+        <label for="timesInput">过河时间</label>
+        <input type="text" id="timesInput" value="1,2,5,10" spellcheck="false"
+               autocomplete="off" aria-describedby="inputHint">
+        <button type="submit">应用</button>
+      </form>
+      <div class="playback">
+        <button id="btnPrev" type="button">← 上一步</button>
+        <button id="btnNext" type="button" class="primary">下一步 →</button>
+        <button id="btnPlay" type="button" aria-pressed="false">自动播放</button>
+        <button id="btnReset" type="button">重置</button>
+      </div>
+    </div>
+    <p id="inputError" class="input-error" role="alert" hidden></p>
+    <div class="seek-bar">
+      <label id="stepLabel" for="seekStep">0 / 0 步</label>
+      <input type="range" id="seekStep" min="0" max="0" value="0" step="1" aria-label="跳转到指定步骤">
+      <label class="speed-label" for="playSpeed">速度
+        <select id="playSpeed">
+          <option value="2000">慢速</option>
+          <option value="1200" selected>正常</option>
+          <option value="600">快速</option>
+        </select>
+      </label>
+    </div>
+    <p class="help" id="inputHint">支持 1–12 人，时间为 1–100 的整数。点击过河图后用 ← / → 单步、空格播放或暂停。</p>
+  </section>
+
+  <section class="card" aria-label="过河状态与策略">
+    <div class="event" role="status" aria-live="polite" aria-atomic="true">
+      <div class="event-heading">
+        <span class="phase" id="phase">初始化</span>
+        <h2 id="eventTitle">准备开始</h2>
+      </div>
+      <p id="eventText"></p>
+    </div>
+
+    <div class="bridge-workspace">
+      <div class="scene-panel">
+        <div class="section-heading">
+          <h2>两岸人员</h2>
+          <span class="muted" id="sortedTimes"></span>
+        </div>
+        <div id="scene"></div>
+        <div class="legend">
+          <span><i class="swatch" style="background:#e2f3ed"></i>两名快者</span>
+          <span><i class="swatch" style="background:#fff3de"></i>两名慢者</span>
+          <span><i class="swatch" style="border:2px solid #176c5d;background:#fff"></i>本次移动</span>
+          <span><i class="swatch" style="background:#d9e9df"></i>已确定送达</span>
+        </div>
+        <div class="metric-grid bridge-metrics">
+          <div class="metric">
+            <span class="metric-label">本次耗时</span>
+            <output id="tripCost" class="metric-value">—</output>
+          </div>
+          <div class="metric emphasis">
+            <span class="metric-label">累计耗时</span>
+            <output id="totalTime" class="metric-value">0</output>
+          </div>
+          <div class="metric">
+            <span class="metric-label">当前对岸人数</span>
+            <output id="arrivedCount" class="metric-value">0</output>
+          </div>
+        </div>
+      </div>
+
+      <div class="plan-panel">
+        <div class="section-heading">
+          <h2 id="planTitle">本轮策略</h2>
+          <span id="planNote" class="muted"></span>
+        </div>
+        <div class="strategy-grid" id="strategies"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="section-heading">
+      <h2>过河记录</h2>
+      <span class="muted">只显示已经发生的往返</span>
+    </div>
+    <div class="scroll-area">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">次数</th>
+            <th scope="col">人员（编号、时间）</th>
+            <th scope="col">方向</th>
+            <th scope="col">本次耗时</th>
+            <th scope="col">累计耗时</th>
+            <th scope="col">手电所在岸</th>
+          </tr>
+        </thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="./algorithm-player.js"></script>
+<script src="./bridge-crossing.js"></script>
+<script>mountBridgeDemo();</script>
+</body>
+</html>
