@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>盛最多水的容器 · 双指针演示</title>
+  <link rel="stylesheet" href="./algorithm-player.css">
+  <style>
+    #chart {
+      min-height: 170px;
+    }
+
+    #chart svg {
+      display: block;
+      max-width: none;
+      height: auto;
+      overflow: visible;
+    }
+
+    .chart-label {
+      font-family: var(--mono);
+      fill: #304c47;
+      font-weight: 650;
+      text-anchor: middle;
+    }
+
+    .chart-label.excluded { fill: #879893; }
+    .axis-label {
+      font-family: var(--mono);
+      font-size: 12px;
+      fill: #617773;
+    }
+
+    .height-line {
+      stroke: #526b65;
+      stroke-width: 5.5;
+      stroke-linecap: round;
+    }
+
+    .line-excluded { stroke: #c7d3cf; }
+    .line-left { stroke: #176c5d; stroke-width: 7; }
+    .line-right { stroke: #b56b23; stroke-width: 7; }
+    .line-removed {
+      stroke: #bb5754;
+      stroke-dasharray: 5 7;
+      stroke-width: 4;
+    }
+    .line-best { stroke: #176c5d; stroke-width: 7; }
+
+    .water-area {
+      fill: #99ddd1;
+      fill-opacity: .69;
+      stroke: #3c9b8b;
+      stroke-width: 1.6;
+    }
+
+    .water-area.entering { animation: water-appear .25s ease-out; }
+
+    @keyframes water-appear {
+      from { opacity: .2; }
+      to { opacity: 1; }
+    }
+
+    .water-label {
+      font-size: 15px;
+      font-weight: 750;
+      fill: #1a6155;
+      text-anchor: middle;
+    }
+
+    .pointer-tag {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      fill: #fff;
+      text-anchor: middle;
+    }
+
+    .no-lines {
+      display: grid;
+      place-items: center;
+      min-height: 170px;
+      color: var(--muted);
+      border-bottom: 1px dashed var(--line);
+    }
+
+    #metrics { margin-top: 14px; }
+    #history td:nth-child(4), #history td:nth-child(5) { font-weight: 650; }
+    .chart-caption {
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+<main class="container">
+  <header>
+    <h1>盛最多水的容器 · 双指针演示</h1>
+    <p>下标从 0 开始。每轮先计算面积并记录最大值，再排除较短的边。</p>
+  </header>
+
+  <section class="card" aria-label="播放控制">
+    <div class="controls">
+      <form class="input-form" id="inputForm" novalidate>
+        <label for="heightInput">height</label>
+        <input type="text" id="heightInput" value="1,8,6,2,5,4,8,3,7"
+               spellcheck="false" autocomplete="off" aria-describedby="inputHint">
+        <button type="submit">应用</button>
+      </form>
+      <div class="playback">
+        <button type="button" id="btnPrev">← 上一步</button>
+        <button type="button" class="primary" id="btnNext">下一步 →</button>
+        <button type="button" id="btnPlay" aria-pressed="false">自动播放</button>
+        <button type="button" id="btnReset">重置</button>
+      </div>
+    </div>
+    <p id="inputError" class="input-error" role="alert" hidden></p>
+    <div class="seek-bar">
+      <label for="seekStep" id="stepLabel">0 / 0 步</label>
+      <input type="range" id="seekStep" min="0" max="0" step="1" value="0" aria-label="跳转到指定步骤">
+      <label class="speed-label" for="playSpeed">速度
+        <select id="playSpeed">
+          <option value="2000">慢速</option>
+          <option value="1200" selected>正常</option>
+          <option value="500">快速</option>
+        </select>
+      </label>
+    </div>
+    <p class="help" id="inputHint">可输入最多 16 个 0–10000 的整数，也可留空。点击图形后用 ← / → 单步、空格播放或暂停。</p>
+  </section>
+
+  <section class="card" aria-label="容器状态">
+    <div class="event" role="status" aria-live="polite" aria-atomic="true">
+      <div class="event-heading">
+        <span class="phase" id="phase">初始化</span>
+        <h2 id="eventTitle">准备开始</h2>
+      </div>
+      <p id="eventText"></p>
+    </div>
+
+    <div class="scroll-area" id="chart"></div>
+    <div class="chart-caption" id="chartCaption"></div>
+    <div class="legend">
+      <span><i class="swatch" style="background:#176c5d"></i>L 左指针</span>
+      <span><i class="swatch" style="background:#b56b23"></i>R 右指针</span>
+      <span><i class="swatch" style="background:#99ddd1"></i>容器水面</span>
+      <span><i class="swatch" style="background:#c7d3cf"></i>已排除</span>
+      <span><i class="swatch" style="border:2px dashed #bb5754;background:#fff"></i>本步排除</span>
+    </div>
+
+    <div class="metric-grid" id="metrics">
+      <div class="metric">
+        <span class="metric-label">当前端点 (L, R)</span>
+        <output class="metric-value" id="currentPair">—</output>
+      </div>
+      <div class="metric">
+        <span class="metric-label" id="dimensionsLabel">本轮宽度 × 水面高</span>
+        <output class="metric-value" id="dimensions">—</output>
+      </div>
+      <div class="metric">
+        <span class="metric-label" id="areaLabel">本轮面积</span>
+        <output class="metric-value" id="currentArea">—</output>
+      </div>
+      <div class="metric emphasis">
+        <span class="metric-label">历史最大面积</span>
+        <output class="metric-value" id="bestArea">0</output>
+        <small id="bestPair">尚未计算</small>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="section-heading">
+      <h2>逐轮计算记录</h2>
+      <span class="muted">只显示截至当前步骤的计算</span>
+    </div>
+    <div class="scroll-area">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">轮次</th>
+            <th scope="col">(L, R)</th>
+            <th scope="col">两边高度</th>
+            <th scope="col">面积</th>
+            <th scope="col">历史最大</th>
+            <th scope="col">移动方向</th>
+          </tr>
+        </thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="./algorithm-player.js"></script>
+<script src="./container-with-most-water.js"></script>
+<script>mountContainerDemo();</script>
+</body>
+</html>
