@@ -74,7 +74,6 @@ function buildQueensTimeline(size) {
   return { events, solutions, solutionSteps, undoSteps };
 }
 
-/* Derive display annotations from the immutable path of the current step. */
 function occupiedQueens(path) {
   return {
     cols: new Set(path),
@@ -110,6 +109,170 @@ function parseQueenSize(raw) {
   return size;
 }
 
+function pathKey(path) {
+  return path.join(",");
+}
+
+function pathLabel(path) {
+  return "[" + path.join(", ") + "]";
+}
+
+const CODE_LINES = [
+  { text: "def solveNQueens(n):", hot: ["start"] },
+  { text: "    results = []", hot: ["start"] },
+  { text: "    positions = []", hot: ["start"] },
+  { text: "    cols = set()", hot: ["start"] },
+  { text: "    diag1 = set()", hot: ["start"] },
+  { text: "    diag2 = set()", hot: ["start"] },
+  { text: "", hot: [] },
+  { text: "    def backtrack(row):", hot: ["enter", "dead-end", "return"] },
+  { text: "        if row == n:", hot: ["solution"] },
+  { text: "            board = [", hot: ["solution"] },
+  { text: "                \".\" * col + \"Q\" + \".\" * (n - col - 1)", hot: ["solution"] },
+  { text: "                for col in positions", hot: ["solution"] },
+  { text: "            ]", hot: ["solution"] },
+  { text: "            results.append(board)", hot: ["solution"] },
+  { text: "            return", hot: ["solution"] },
+  { text: "", hot: [] },
+  { text: "        for col in range(n):", hot: ["enter", "check", "prune"] },
+  { text: "            difference = row - col", hot: ["check", "prune"] },
+  { text: "            total = row + col", hot: ["check", "prune"] },
+  { text: "            if col in cols or difference in diag1 or total in diag2:", hot: ["check", "prune"] },
+  { text: "                continue", hot: ["prune"] },
+  { text: "", hot: [] },
+  { text: "            positions.append(col)", hot: ["place"] },
+  { text: "            cols.add(col)", hot: ["place"] },
+  { text: "            diag1.add(difference)", hot: ["place"] },
+  { text: "            diag2.add(total)", hot: ["place"] },
+  { text: "            backtrack(row + 1)", hot: ["place"] },
+  { text: "", hot: [] },
+  { text: "            diag2.remove(total)", hot: ["undo"] },
+  { text: "            diag1.remove(difference)", hot: ["undo"] },
+  { text: "            cols.remove(col)", hot: ["undo"] },
+  { text: "            positions.pop()", hot: ["undo"] },
+  { text: "", hot: [] },
+  { text: "    backtrack(0)", hot: ["start", "done"] },
+  { text: "    return results", hot: ["done"] }
+];
+
+function buildTreeView(events, index, size) {
+  const keepHistoryPrunes = size <= 4;
+  const root = {
+    path: [],
+    children: [],
+    dead: false,
+    solution: false,
+    step: 0
+  };
+  const nodes = new Map([["", root]]);
+  let currentKey = "";
+  let activePrune = null;
+
+  function ensureNode(path, step) {
+    const key = pathKey(path);
+    if (!nodes.has(key)) {
+      const node = {
+        path: [...path],
+        children: [],
+        dead: false,
+        solution: false,
+        step
+      };
+      nodes.set(key, node);
+      const parent = ensureNode(path.slice(0, -1), step);
+      parent.children.push({
+        col: path[path.length - 1],
+        kind: "place",
+        node
+      });
+    }
+    return nodes.get(key);
+  }
+
+  function addPrune(path, col, step) {
+    const parent = ensureNode(path, step);
+    const exists = parent.children.some(child => child.kind === "prune" && child.col === col);
+    if (!exists) {
+      parent.children.push({ col, kind: "prune", step });
+    }
+    activePrune = { parentKey: pathKey(path), col, step };
+  }
+
+  for (let step = 0; step <= index; step += 1) {
+    const event = events[step];
+    if (event.type !== "prune") activePrune = null;
+    if (event.type === "enter" || event.type === "dead-end" || event.type === "return") {
+      currentKey = pathKey(event.path);
+      ensureNode(event.path, step);
+    }
+    if (event.type === "check") {
+      currentKey = pathKey(event.path);
+    }
+    if (event.type === "prune") {
+      currentKey = pathKey(event.path);
+      if (keepHistoryPrunes || step === index) addPrune(event.path, event.col, step);
+      else activePrune = { parentKey: pathKey(event.path), col: event.col, step };
+    }
+    if (event.type === "place") {
+      ensureNode(event.path, step);
+      currentKey = pathKey(event.path);
+      activePrune = null;
+    }
+    if (event.type === "undo") {
+      currentKey = pathKey(event.path);
+      activePrune = null;
+    }
+    if (event.type === "solution") {
+      const node = ensureNode(event.path, step);
+      node.solution = true;
+      currentKey = pathKey(event.path);
+    }
+    if (event.type === "dead-end") {
+      ensureNode(event.path, step).dead = true;
+    }
+    if (event.type === "done") {
+      currentKey = "";
+    }
+  }
+
+  if (!keepHistoryPrunes && activePrune && events[index].type === "prune") {
+    addPrune(events[index].path, events[index].col, index);
+  }
+
+  return { root, currentKey, activePrune, keepHistoryPrunes };
+}
+
+function layoutTree(root) {
+  let leaf = 0;
+
+  function walk(node, depth) {
+    if (!node.children.length) {
+      node.x = leaf;
+      node.y = depth;
+      leaf += 1;
+      return;
+    }
+
+    node.children.forEach(child => {
+      if (child.kind === "prune") {
+        child.x = leaf;
+        child.y = depth + 1;
+        leaf += 1;
+      } else {
+        walk(child.node, depth + 1);
+        child.x = child.node.x;
+        child.y = child.node.y;
+      }
+    });
+
+    node.x = (node.children[0].x + node.children[node.children.length - 1].x) / 2;
+    node.y = depth;
+  }
+
+  walk(root, 0);
+  return Math.max(1, leaf);
+}
+
 function mountQueensDemo() {
   const byId = id => document.getElementById(id);
   const reasonNames = {
@@ -131,16 +294,17 @@ function mountQueensDemo() {
 
   function renderEvent(event, attackers) {
     const position = `(${event.row}, ${event.col})`;
+    const node = pathLabel(event.path);
 
     switch (event.type) {
       case "enter":
         setEvent("递归", "", `进入第 ${event.row} 行`,
-          `已放置 ${event.path.length} 个皇后，从第 0 列开始检查本行候选。`);
+          `棋盘已放下 ${event.path.length} 个皇后，树上停在结点 ${node}。从第 0 列开始检查本行候选。`);
         break;
 
       case "check":
         setEvent("检查", "amber", `检查格子 ${position}`,
-          "它的列号、行列差和行列和均未被占用。下一步在这个位置放置皇后。");
+          `列号、行列差和行列和都还可用。下一步在棋盘落下皇后，树上从 ${node} 长出列 ${event.col}。`);
         break;
 
       case "prune": {
@@ -148,40 +312,40 @@ function mountQueensDemo() {
           .map(reason => reasonNames[reason]).join("、");
         const locations = attackers.map(attacker => `(${attacker.row}, ${attacker.col})`).join("、");
         setEvent("剪枝", "danger", `跳过格子 ${position}`,
-          `与已放皇后 ${locations} 发生${reasons}。该候选无法成为合法解的一部分，继续检查本行的后续列。`);
+          `棋盘上该格与 ${locations} 发生${reasons}。树上只长出红色短枝，皇后不落下，继续检查本行后续列。`);
         break;
       }
 
       case "place":
         setEvent("放置", "success", `在 ${position} 放置皇后`,
-          `路径加入列号 ${event.col}，同时记录该列与两条对角线。下一步调用 backtrack(${event.row + 1})。`);
+          `棋盘落下皇后，路径变成 ${node}。树上沿列 ${event.col} 走到新结点，下一步调用 backtrack(${event.row + 1})。`);
         break;
 
       case "dead-end":
         setEvent("死路", "danger", `第 ${event.row} 行无合法位置`,
-          `本行的 ${size} 个候选列均受到已放皇后的攻击。结束这一层递归，并返回上一层。`);
+          `棋盘第 ${event.row} 行全部受攻击，树上结点 ${node} 标成死路。这一层递归结束，准备返回上一层。`);
         break;
 
       case "return":
         setEvent("返回", "violet", `第 ${event.row} 行的候选均已检查`,
           event.row === 0
             ? "根调用即将结束，所有首行分支均已探索。"
-            : "这一层的全部分支已经探索完毕，返回父层并撤销父层做出的选择。");
+            : `结点 ${node} 的分支已经走完，返回父结点并撤销父层选择。`);
         break;
 
       case "undo":
         setEvent("回溯", "violet", `撤销位置 ${position} 的皇后`,
-          `弹出列号 ${event.col}，释放列 ${event.col}、行列差 ${event.row - event.col} 和行列和 ${event.row + event.col}。${event.col + 1 < size ? "下一步尝试本行的第 " + (event.col + 1) + " 列。" : "本行已无后续列，接下来结束这一层调用。"}`);
+          `棋盘拿起该皇后，树上回到结点 ${node}。弹出列号 ${event.col}，释放列、行列差和行列和。${event.col + 1 < size ? "下一步尝试本行的第 " + (event.col + 1) + " 列。" : "本行已无后续列，接下来结束这一层调用。"}`);
         break;
 
       case "solution":
         setEvent("找到解", "success", `记录第 ${event.solutionCount} 组方案`,
-          `${size} 个皇后全部放置成功，当前棋盘为一组完整解。保存方案后仍要返回并撤销选择，继续寻找其他解。`);
+          `棋盘上 ${size} 个皇后全部放好，树上结点 ${node} 标成完整方案。保存后仍要返回并撤销，继续寻找其他解。`);
         break;
 
       case "done":
         setEvent("完成", "success", `搜索结束，共 ${event.solutionCount} 组解`,
-          "所有分支均已检查，路径和占用集合恢复为空。可以从下方回看已记录的方案，也可以回退到任意步骤。");
+          "所有分支均已检查，棋盘和搜索树都回到起点。可以点击树上的结点或下方方案回看。");
         break;
     }
   }
@@ -261,6 +425,99 @@ function mountQueensDemo() {
     byId("rowLabel").textContent = event.type === "solution"
       ? `第 ${event.solutionCount} 组完整棋盘`
       : event.type === "done" ? "搜索已结束" : `当前第 ${event.row} 行`;
+  }
+
+  function renderTree(event, index) {
+    const view = buildTreeView(model.events, index, size);
+    const leaves = layoutTree(view.root);
+    let longestLabel = 2;
+    (function measure(node) {
+      longestLabel = Math.max(longestLabel, pathLabel(node.path).length + (node.dead || node.solution ? 2 : 0));
+      node.children.forEach(child => {
+        if (child.kind === "place") measure(child.node);
+      });
+    })(view.root);
+    const xGap = Math.max(size <= 4 ? 78 : 58, Math.ceil(longestLabel * 7.4 + 22));
+    const yGap = 58;
+    const padX = Math.max(36, Math.ceil(xGap / 2));
+    const padY = 28;
+    const width = Math.max(320, padX * 2 + (leaves - 1) * xGap);
+    const height = padY * 2 + size * yGap + 18;
+    const currentPath = new Set();
+    const walker = view.currentKey === "" ? [] : view.currentKey.split(",").map(Number);
+    for (let i = 0; i <= walker.length; i += 1) {
+      currentPath.add(pathKey(walker.slice(0, i)));
+    }
+
+    const edges = [];
+    const nodes = [];
+
+    function visit(node) {
+      const x = padX + node.x * xGap;
+      const y = padY + node.y * yGap;
+      const key = pathKey(node.path);
+      const classes = ["tree-node"];
+      if (currentPath.has(key)) classes.push("on-path");
+      if (key === view.currentKey) classes.push("current");
+      if (node.dead) classes.push("dead");
+      if (node.solution) classes.push("solution");
+      const mark = node.solution ? " ✓" : node.dead ? " ×" : "";
+      nodes.push(`<button type="button" class="${classes.join(" ")}" data-step="${node.step}"
+        style="left:${x}px;top:${y}px" title="回到路径 ${pathLabel(node.path)}">${pathLabel(node.path)}${mark}</button>`);
+
+      node.children.forEach(child => {
+        const cx = padX + child.x * xGap;
+        const cy = padY + child.y * yGap;
+        const prune = child.kind === "prune";
+        const active = prune && view.activePrune &&
+          view.activePrune.parentKey === key && view.activePrune.col === child.col;
+        edges.push(`<line x1="${x}" y1="${y + 12}" x2="${cx}" y2="${cy - 12}"
+          stroke="${prune ? "#c45b57" : currentPath.has(key) && (!prune && currentPath.has(pathKey(child.node.path))) ? "#176c5d" : "#9bb0a8"}"
+          stroke-width="${currentPath.has(key) ? 2.4 : 1.5}"
+          stroke-dasharray="${prune ? "4 3" : "0"}"/>`);
+        if (prune) {
+          nodes.push(`<button type="button" class="tree-stub${active ? " current" : ""}" data-step="${child.step}"
+            style="left:${cx}px;top:${cy}px" title="列 ${child.col} 冲突，未放置皇后">×${child.col}</button>`);
+        } else {
+          visit(child.node);
+        }
+      });
+    }
+
+    visit(view.root);
+
+    byId("searchTree").innerHTML = `<div class="tree-canvas" style="width:${width}px;height:${height}px">
+      <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true">${edges.join("")}</svg>
+      ${nodes.join("")}
+    </div>`;
+
+    byId("treeLabel").textContent = event.type === "done"
+      ? "搜索结束，可点击结点回看"
+      : `当前结点 ${pathLabel(view.currentKey === "" ? [] : view.currentKey.split(",").map(Number))}`;
+    byId("treeNote").textContent = view.keepHistoryPrunes
+      ? "4 皇后会保留已经出现过的冲突短枝。点击结点，棋盘恢复成对应局面。"
+      : "棋盘较大时，树上保留已经走过的合法结点，只显示当前这一步的冲突短枝。";
+
+    const scroller = byId("searchTree");
+    const current = scroller.querySelector(".tree-node.current, .tree-stub.current");
+    if (current) {
+      const left = current.offsetLeft - scroller.clientWidth / 2;
+      const top = current.offsetTop - scroller.clientHeight / 2;
+      scroller.scrollTo({ left: Math.max(0, left), top: Math.max(0, top) });
+    }
+  }
+
+  function renderCode(event) {
+    byId("codePanel").innerHTML = CODE_LINES.map(line => {
+      const hot = line.hot.includes(event.type);
+      return `<span class="code-line${hot ? " hot" : ""}">${escapeHtml(line.text || " ")}</span>`;
+    }).join("");
+    const firstHot = byId("codePanel").querySelector(".code-line.hot");
+    if (firstHot) firstHot.scrollIntoView({ block: "nearest" });
+  }
+
+  function escapeHtml(text) {
+    return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   }
 
   function setText(values) {
@@ -363,7 +620,9 @@ function mountQueensDemo() {
 
     renderEvent(event, attackers);
     renderBoard(event, occupied, attackers, animate);
+    renderTree(event, index);
     renderState(event, occupied, attackers);
+    renderCode(event);
     renderCounters(event);
     renderSolutions(event, index);
     lastIndex = index;
@@ -384,6 +643,10 @@ function mountQueensDemo() {
   byId("btnNextUndo").addEventListener("click", () => jumpToNext(model.undoSteps));
   byId("btnNextSolution").addEventListener("click", () => jumpToNext(model.solutionSteps));
   byId("solutions").addEventListener("click", event => {
+    const button = event.target.closest("button[data-step]");
+    if (button) player.goTo(Number(button.dataset.step));
+  });
+  byId("searchTree").addEventListener("click", event => {
     const button = event.target.closest("button[data-step]");
     if (button) player.goTo(Number(button.dataset.step));
   });

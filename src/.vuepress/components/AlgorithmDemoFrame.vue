@@ -8,14 +8,21 @@ const frame = ref<HTMLIFrameElement>();
 const height = ref(1200);
 let observer: ResizeObserver | undefined;
 
+function viewportCap(): number {
+  return Math.max(420, window.innerHeight - 48);
+}
+
 function fitDemo(): void {
   observer?.disconnect();
   const body = frame.value?.contentDocument?.body;
   if (!body?.firstElementChild) return;
 
   // 独立页面以视口为最小高度；嵌入时按内容计算，缩短输入后也能收回空白。
+  // 内容高于窗口时，把演示限制在当前视口内滚动，底部悬浮按钮才能一直留在可见区域。
   body.style.minHeight = "0";
-  const measure = () => { height.value = Math.ceil(body.getBoundingClientRect().height); };
+  const measure = () => {
+    height.value = Math.min(Math.ceil(body.getBoundingClientRect().height), viewportCap());
+  };
   measure();
   if (typeof ResizeObserver !== "undefined") {
     observer = new ResizeObserver(measure);
@@ -23,8 +30,14 @@ function fitDemo(): void {
   }
 }
 
-onMounted(fitDemo);
-onBeforeUnmount(() => observer?.disconnect());
+onMounted(() => {
+  fitDemo();
+  window.addEventListener("resize", fitDemo);
+});
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  window.removeEventListener("resize", fitDemo);
+});
 </script>
 
 <template>
@@ -45,5 +58,6 @@ iframe {
   width: 100%;
   margin: 1rem 0;
   border: 0;
+  max-height: calc(100vh - 48px);
 }
 </style>

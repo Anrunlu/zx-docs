@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>N 皇后 · 回溯演示</title>
   <link rel="stylesheet" href="./algorithm-player.css">
+  <link rel="stylesheet" href="./player-dock.css">
   <style>
+    .container { max-width: 1240px; }
+
     .workspace {
       display: grid;
-      grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+      grid-template-columns: minmax(260px, .92fr) minmax(0, 1.08fr);
       align-items: start;
       gap: 22px;
     }
 
-    .board-panel, .state-panel { min-width: 0; }
+    .board-panel, .tree-panel, .state-panel { min-width: 0; }
 
-    .board-heading {
+    .board-heading, .tree-heading {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
@@ -93,13 +96,8 @@
     }
 
     .cell.dark { background: #d3e1d8; }
-
-    .cell.threatened {
-      background: #efdfd9;
-    }
-
+    .cell.threatened { background: #efdfd9; }
     .cell.threatened.dark { background: #e6d2cb; }
-
     .cell.occupied { background: #c7e4d5; }
 
     .cell.valid,
@@ -166,7 +164,131 @@
       pointer-events: none;
     }
 
-    .board-panel .legend { justify-content: center; }
+    .board-panel .legend,
+    .tree-panel .legend { justify-content: center; }
+
+    .tree-scroll {
+      overflow: auto;
+      max-height: 520px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background:
+        linear-gradient(#f7fbf9, #f7fbf9) padding-box,
+        repeating-linear-gradient(0deg, transparent, transparent 27px, #e4eee9 28px);
+    }
+
+    .tree-canvas {
+      position: relative;
+    }
+
+    .tree-canvas svg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+    }
+
+    .tree-node,
+    .tree-stub {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      min-height: 0;
+      padding: 4px 7px;
+      border-radius: 8px;
+      font: 650 12px/1.3 var(--mono);
+      white-space: nowrap;
+      z-index: 1;
+    }
+
+    .tree-node {
+      border: 1.5px solid #9bbfb3;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .tree-node:hover:not(:disabled) {
+      background: #f3faf7;
+      border-color: #7eaa9c;
+    }
+
+    .tree-node.on-path {
+      border-color: #3d8f78;
+      background: #e7f5ef;
+    }
+
+    .tree-node.on-path:hover:not(:disabled) {
+      background: #dcefe6;
+    }
+
+    .tree-node.current,
+    .tree-node.current:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 0 0 3px #bde5d2;
+    }
+
+    .tree-node.dead {
+      border-color: #d08a86;
+      background: #fdeceb;
+      color: #8d2f2f;
+    }
+
+    .tree-node.dead:hover:not(:disabled) {
+      background: #f8dcd9;
+    }
+
+    .tree-node.solution {
+      border-color: #1f7a4d;
+      background: #dff3e6;
+      color: #145c38;
+    }
+
+    .tree-node.solution:hover:not(:disabled) {
+      background: #d0ebd9;
+    }
+
+    .tree-node.current.dead,
+    .tree-node.current.solution,
+    .tree-node.current.dead:hover:not(:disabled),
+    .tree-node.current.solution:hover:not(:disabled) {
+      color: #fff;
+      background: var(--primary);
+    }
+
+    .tree-stub {
+      min-width: 28px;
+      padding: 3px 6px;
+      border: 1.5px solid #d08a86;
+      background: #fdeceb;
+      color: #8d2f2f;
+    }
+
+    .tree-stub:hover:not(:disabled) {
+      background: #f8dcd9;
+      border-color: #c45b57;
+    }
+
+    .tree-stub.current,
+    .tree-stub.current:hover:not(:disabled) {
+      background: #f6c9c6;
+      box-shadow: 0 0 0 3px #f3c4c1;
+    }
+
+    .tree-note {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .state-panel { margin-top: 18px; }
+
+    .state-grid {
+      display: grid;
+      grid-template-columns: minmax(180px, .7fr) minmax(0, 1.3fr);
+      gap: 14px;
+      align-items: start;
+    }
 
     .path-box {
       border: 1px solid var(--line);
@@ -183,10 +305,7 @@
       overflow-wrap: anywhere;
     }
 
-    .set-list {
-      display: grid;
-      gap: 6px;
-    }
+    .set-list { display: grid; gap: 6px; }
 
     .set-line {
       display: grid;
@@ -212,7 +331,6 @@
       overflow-wrap: anywhere;
     }
 
-    .check-box { margin-top: 14px; }
     .check-box h3 {
       margin: 0 0 8px;
       font-size: 14px;
@@ -266,6 +384,28 @@
 
     #metrics { margin-top: 17px; }
 
+    .code-panel {
+      margin: 0;
+      padding: 12px 0;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #17312c;
+      color: #e7f3ee;
+      font: 13px/1.55 var(--mono);
+    }
+
+    .code-line {
+      display: block;
+      padding: 0 14px;
+      white-space: pre;
+    }
+
+    .code-line.hot {
+      background: #2d6a58;
+      color: #fff;
+    }
+
     .solutions {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
@@ -296,7 +436,14 @@
       overflow-wrap: anywhere;
     }
 
-    @media (max-width: 700px) {
+    @media (max-width: 900px) {
+      .state-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 17px;
+      }
+    }
+
+    @media (max-width: 720px) {
       .workspace {
         grid-template-columns: minmax(0, 1fr);
         gap: 17px;
@@ -312,7 +459,7 @@
 <main class="container">
   <header>
     <h1>N 皇后 · 回溯演示</h1>
-    <p>按行从左到右检查候选列，观察冲突剪枝、放置皇后、记录方案和递归返回时的撤销。</p>
+    <p>左边落子，右边同步长出搜索树。树上的一条路径就是棋盘上已经放下的皇后。看懂这些动作后，再对照下方高亮的代码。</p>
   </header>
 
   <section class="card" aria-label="播放控制">
@@ -345,10 +492,10 @@
         </select>
       </label>
     </div>
-    <p class="help" id="inputHint">可演示 1–8 皇后。点击棋盘后用 ← / → 单步、空格播放或暂停。滑动进度条可回看任意时刻。</p>
+    <p class="help" id="inputHint">默认为 4 皇后。点击树上已经出现的结点，棋盘会回到对应局面。可用 ← / → 单步、空格播放或暂停。</p>
   </section>
 
-  <section class="card" aria-label="棋盘与搜索状态">
+  <section class="card" aria-label="棋盘、搜索树与搜索状态">
     <div class="event" role="status" aria-live="polite" aria-atomic="true">
       <div class="event-heading">
         <span class="phase" id="phase">递归</span>
@@ -372,16 +519,35 @@
         </div>
       </div>
 
-      <div class="state-panel">
-        <h2>当前路径与占用集合</h2>
-        <div class="path-box">
-          <span class="metric-label">positions（按行记录列号）</span>
-          <output class="path-value" id="positions">[]</output>
+      <div class="tree-panel">
+        <div class="tree-heading">
+          <h2>搜索树</h2>
+          <span class="muted" id="treeLabel">根结点对应空棋盘</span>
         </div>
-        <div class="set-list">
-          <div class="set-line"><span class="set-name">列 <code>cols</code></span><output class="set-value" id="cols">∅</output></div>
-          <div class="set-line"><span class="set-name">行列差 <code>diag1</code></span><output class="set-value" id="diag1">∅</output></div>
-          <div class="set-line"><span class="set-name">行列和 <code>diag2</code></span><output class="set-value" id="diag2">∅</output></div>
+        <div class="tree-scroll" id="searchTree"></div>
+        <div class="legend">
+          <span><i class="swatch" style="background:#176c5d"></i>当前结点</span>
+          <span><i class="swatch" style="background:#e7f5ef;border-color:#3d8f78"></i>当前路径</span>
+          <span><i class="swatch" style="background:#fdeceb;border-color:#d08a86"></i>冲突短枝</span>
+          <span><i class="swatch" style="background:#dff3e6;border-color:#1f7a4d"></i>完整方案</span>
+        </div>
+        <p class="tree-note" id="treeNote">树按真实搜索逐步生长。还没检查到的列先不画出来。</p>
+      </div>
+    </div>
+
+    <div class="state-panel">
+      <h2>当前路径与占用集合</h2>
+      <div class="state-grid">
+        <div>
+          <div class="path-box">
+            <span class="metric-label">positions（按行记录列号）</span>
+            <output class="path-value" id="positions">[]</output>
+          </div>
+          <div class="set-list">
+            <div class="set-line"><span class="set-name">列 <code>cols</code></span><output class="set-value" id="cols">∅</output></div>
+            <div class="set-line"><span class="set-name">行列差 <code>diag1</code></span><output class="set-value" id="diag1">∅</output></div>
+            <div class="set-line"><span class="set-name">行列和 <code>diag2</code></span><output class="set-value" id="diag2">∅</output></div>
+          </div>
         </div>
         <div class="check-box">
           <h3 id="checkTitle">候选检查</h3>
@@ -414,6 +580,14 @@
     </div>
   </section>
 
+  <section class="card" aria-label="对应代码">
+    <div class="section-heading">
+      <h2>对应代码</h2>
+      <span class="muted">高亮行对应当前这一步</span>
+    </div>
+    <pre class="code-panel" id="codePanel" tabindex="0"></pre>
+  </section>
+
   <section class="card">
     <div class="section-heading">
       <h2>已找到的方案</h2>
@@ -422,6 +596,7 @@
     <div class="solutions" id="solutions"></div>
   </section>
 </main>
+<script src="./player-dock.js"></script>
 <script src="./algorithm-player.js"></script>
 <script src="./n-queens.js"></script>
 <script>mountQueensDemo();</script>

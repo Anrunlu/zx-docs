@@ -1,5 +1,7 @@
 /* Shared timeline controls for the classroom animations. */
 function createStepPlayer(renderStep) {
+  if (typeof mountPlayerDock === "function") mountPlayerDock();
+
   const previous = document.getElementById("btnPrev");
   const next = document.getElementById("btnNext");
   const play = document.getElementById("btnPlay");

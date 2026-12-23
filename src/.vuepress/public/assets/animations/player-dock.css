@@ -1,0 +1,56 @@
+/* Floating playback controls shared by classroom animations. */
+.player-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: min(1080px, calc(100% - 20px));
+  padding: 10px 12px;
+  transform: translateX(-50%);
+  border: 1px solid #d6e2df;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 28px rgba(26, 61, 52, 0.16);
+  backdrop-filter: blur(10px);
+}
+
+.player-dock .playback,
+.player-dock .jump-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.player-dock .seek-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 0;
+}
+
+.player-dock .seek-bar label {
+  flex-shrink: 0;
+}
+
+.player-dock input[type="range"] {
+  flex: 1;
+  min-width: 60px;
+}
+
+@media (max-width: 580px) {
+  .player-dock {
+    bottom: 8px;
+    width: calc(100% - 12px);
+    padding: 8px;
+    border-radius: 12px;
+  }
+
+  .player-dock .seek-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
