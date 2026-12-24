@@ -30,20 +30,6 @@ function selectedIds(choice) {
   return choice.flatMap((flag, index) => flag === 1 ? [index + 1] : []);
 }
 
-function cloneLive(live, strategy) {
-  const nodes = live.map(node => ({
-    choice: [...node.choice],
-    cw: node.cw,
-    bound: node.bound,
-    order: node.order,
-    i: node.i
-  }));
-  if (strategy === "best") {
-    nodes.sort((a, b) => b.bound - a.bound || a.order - b.order);
-  }
-  return nodes;
-}
-
 function buildLoadingTimeline(weights, c1, strategy) {
   const events = [];
   const pruneSteps = [];
@@ -57,7 +43,8 @@ function buildLoadingTimeline(weights, c1, strategy) {
   let overweight = 0;
   let bounds = 0;
   let updates = 0;
-  const live = [];
+  const store = createLiveStore(strategy);
+  const live = store.nodes;
 
   function record(type, extra = {}) {
     if (type === "overweight" || type === "bound" || type === "prune") pruneSteps.push(events.length);
@@ -66,7 +53,8 @@ function buildLoadingTimeline(weights, c1, strategy) {
       type,
       best,
       bestChoice: [...bestChoice],
-      live: cloneLive(live, strategy),
+      live: store.snapshot(),
+      storeAction: store.takeAction(),
       expanded,
       overweight,
       bounds,
@@ -90,14 +78,11 @@ function buildLoadingTimeline(weights, c1, strategy) {
   }
 
   function push(node) {
-    live.push(node);
+    store.enqueue(node);
   }
 
   function pop() {
-    if (strategy === "best") {
-      live.sort((a, b) => b.bound - a.bound || a.order - b.order);
-    }
-    return live.shift();
+    return store.dequeue();
   }
 
   function consider(cw, choice, i, extra) {
@@ -426,8 +411,7 @@ function mountLoadingDemo() {
   }
 
   function liveText(event) {
-    if (!event.live.length) return "空";
-    return event.live.map(node => `${pathLabel(node.choice)}(U=${node.bound})`).join(strategy === "bfs" ? " → " : " ＞ ");
+    return liveStoreText(event, strategy);
   }
 
   function renderEvent(event) {
@@ -543,22 +527,14 @@ function mountLoadingDemo() {
   }
 
   function renderLive(event) {
-    byId("liveTitle").textContent = strategy === "bfs" ? "活结点队列" : "活结点优先队列";
+    byId("liveTitle").textContent = strategy === "bfs" ? "活结点队列" : "活结点堆";
     byId("liveHint").textContent = strategy === "bfs"
-      ? "队首在左侧，按生成顺序扩展。"
-      : "按上界从大到小排列，上界相同则先生成者优先。";
-    if (!event.live.length) {
-      byId("liveList").innerHTML = `<p class="empty">${event.type === "done" ? "活结点表已空，搜索结束。" : "当前没有等待扩展的活结点。"}</p>`;
-      return;
-    }
-    byId("liveList").innerHTML = event.live.map((node, index) => {
-      const current = event.type !== "done" && pathKey(node.choice) === pathKey(event.choice) && event.type === "expand";
-      return `<div class="live-card${index === 0 ? " next" : ""}${current ? " current" : ""}">
-        <strong>${pathLabel(node.choice)}</strong>
-        <span>cw=${node.cw}</span>
-        <span>U=${node.bound}</span>
-      </div>`;
-    }).join("");
+      ? "队首在左侧出队，新结点从右侧入队。"
+      : "堆顶是下一个取出的结点。父结点上界不小于子结点。";
+    renderLiveStore(byId("liveList"), event, {
+      strategy,
+      showValue: false
+    });
   }
 
   function renderTree(event, index) {

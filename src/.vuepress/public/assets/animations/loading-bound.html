@@ -6,6 +6,7 @@
   <title>装载问题 · 分支限界演示</title>
   <link rel="stylesheet" href="./algorithm-player.css">
   <link rel="stylesheet" href="./player-dock.css">
+  <link rel="stylesheet" href="./live-store.css">
   <style>
     .container { max-width: 1240px; }
 
@@ -124,7 +125,7 @@
 
     .ship-panel .legend, .tree-panel .legend { justify-content: center; }
 
-    .live-panel { margin-top: 16px; }
+    .live-panel { margin: 0 0 12px; }
 
     .live-list {
       display: flex;
@@ -403,7 +404,7 @@
 <main class="container">
   <header>
     <h1>装载问题 · 分支限界演示</h1>
-    <p>左边显示第一艘船的当前装载，右边同时显示子集树和当前高亮代码。宽度优先按队列顺序扩展活结点，最优优先每次取出上界最大的活结点。底部播放控制可以拖开，避免挡住活结点表。</p>
+    <p>左边显示第一艘船的当前装载，以及活结点怎样放进队列或堆。右边同时显示子集树和当前高亮代码。宽度优先从队首取出结点，最优优先从堆顶取出上界最大的结点。底部播放控制可以拖开，避免挡住队列或堆。</p>
   </header>
 
   <section class="card" aria-label="播放控制">
@@ -483,19 +484,19 @@
             <div class="capacity-fill" id="secondFill"></div>
           </div>
         </div>
+        <div class="live-panel">
+          <div class="live-heading">
+            <h2 id="liveTitle">活结点队列</h2>
+            <span class="muted" id="liveHint">队首在左侧出队，新结点从右侧入队。</span>
+          </div>
+          <div class="live-store" id="liveList"></div>
+        </div>
         <div class="item-list" id="itemList"></div>
         <div class="legend">
           <span><i class="swatch" style="background:#dff3e6;border-color:#80bca6"></i>装入第一艘船</span>
           <span><i class="swatch" style="background:#f4f6f5"></i>留给第二艘船</span>
           <span><i class="swatch" style="background:#e7f5ef;border-color:#3d8f78"></i>当前箱子</span>
           <span><i class="swatch" style="background:#fdeceb;border-color:#d08a86"></i>本步剪枝</span>
-        </div>
-        <div class="live-panel">
-          <div class="live-heading">
-            <h2 id="liveTitle">活结点队列</h2>
-            <span class="muted" id="liveHint">队首在左侧，按生成顺序扩展。</span>
-          </div>
-          <div class="live-list" id="liveList"></div>
         </div>
       </div>
 
@@ -583,6 +584,7 @@
 </main>
 <script src="./player-dock.js"></script>
 <script src="./algorithm-player.js"></script>
+<script src="./live-store.js"></script>
 <script src="./loading-bound.js"></script>
 <script>mountLoadingDemo();</script>
 </body>
