@@ -17,12 +17,25 @@
 
     .workspace {
       display: grid;
-      grid-template-columns: minmax(220px, .92fr) minmax(0, 1.08fr);
+      grid-template-columns: minmax(240px, .88fr) minmax(0, 1.12fr);
       align-items: start;
       gap: 16px;
     }
 
     .bag-panel, .tree-panel, .state-panel { min-width: 0; }
+
+    .tree-code {
+      display: grid;
+      gap: 10px;
+    }
+
+    .code-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 5px 12px;
+    }
 
     .bag-heading, .tree-heading {
       display: flex;
@@ -138,7 +151,7 @@
 
     .tree-scroll {
       overflow: auto;
-      max-height: 360px;
+      max-height: 240px;
       border: 1px solid var(--line);
       border-radius: 10px;
       background:
@@ -346,8 +359,8 @@
 
     .code-panel {
       margin: 0;
-      padding: 12px 0;
-      max-height: 340px;
+      padding: 10px 0;
+      max-height: 210px;
       overflow: auto;
       border: 1px solid var(--line);
       border-radius: 10px;
@@ -417,6 +430,8 @@
       }
 
       .tree-panel { order: -1; }
+      .tree-scroll { max-height: 220px; }
+      .code-panel { max-height: 180px; }
     }
 
     @media (max-width: 580px) {
@@ -428,7 +443,7 @@
 <main class="container">
   <header>
     <h1>01 背包 · 回溯演示</h1>
-    <p>左边决定当前物品选或不选，右边同步长出子集树。树上的一条路径就是已经做出的取舍。看懂这些动作后，再对照下方高亮的代码。</p>
+    <p>左边决定当前物品选或不选，右边同时显示子集树和当前高亮代码。树上的一条路径就是已经做出的取舍。底部播放控制可以拖开，避免挡住背包。</p>
   </header>
 
   <section class="card" aria-label="播放控制">
@@ -500,18 +515,29 @@
       </div>
 
       <div class="tree-panel">
-        <div class="tree-heading">
-          <h2>子集树</h2>
-          <span class="muted" id="treeLabel">根结点对应空方案</span>
+        <div class="tree-code">
+          <div>
+            <div class="tree-heading">
+              <h2>子集树</h2>
+              <span class="muted" id="treeLabel">根结点对应空方案</span>
+            </div>
+            <div class="tree-scroll" id="searchTree"></div>
+            <div class="legend">
+              <span><i class="swatch" style="background:#176c5d"></i>当前结点</span>
+              <span><i class="swatch" style="background:#e7f5ef;border-color:#3d8f78"></i>当前路径</span>
+              <span><i class="swatch" style="background:#fdeceb;border-color:#d08a86"></i>剪枝短枝</span>
+              <span><i class="swatch" style="background:#dff3e6;border-color:#1f7a4d"></i>更新过 best</span>
+            </div>
+            <p class="tree-note" id="treeNote">左分支表示选入，右分支表示跳过。树按真实搜索逐步生长。</p>
+          </div>
+          <div>
+            <div class="code-heading">
+              <h2>对应代码</h2>
+              <span class="muted">高亮行对应当前这一步</span>
+            </div>
+            <pre class="code-panel" id="codePanel" tabindex="0"></pre>
+          </div>
         </div>
-        <div class="tree-scroll" id="searchTree"></div>
-        <div class="legend">
-          <span><i class="swatch" style="background:#176c5d"></i>当前结点</span>
-          <span><i class="swatch" style="background:#e7f5ef;border-color:#3d8f78"></i>当前路径</span>
-          <span><i class="swatch" style="background:#fdeceb;border-color:#d08a86"></i>剪枝短枝</span>
-          <span><i class="swatch" style="background:#dff3e6;border-color:#1f7a4d"></i>更新过 best</span>
-        </div>
-        <p class="tree-note" id="treeNote">左分支表示选入，右分支表示跳过。树按真实搜索逐步生长。</p>
       </div>
     </div>
 
@@ -559,14 +585,6 @@
         <output class="metric-value" id="bestMetric">0</output>
       </div>
     </div>
-  </section>
-
-  <section class="card" aria-label="对应代码">
-    <div class="section-heading">
-      <h2>对应代码</h2>
-      <span class="muted">高亮行对应当前这一步</span>
-    </div>
-    <pre class="code-panel" id="codePanel" tabindex="0"></pre>
   </section>
 
   <section class="card">
