@@ -9,11 +9,17 @@
   <style>
     .container { max-width: 1240px; }
 
+    body { padding-top: 12px; }
+    header { margin-bottom: 10px; }
+    header p { font-size: 13.5px; }
+    .card { padding: 12px 14px; margin-bottom: 10px; }
+    .help { font-size: 12.5px; }
+
     .workspace {
       display: grid;
-      grid-template-columns: minmax(260px, .92fr) minmax(0, 1.08fr);
+      grid-template-columns: minmax(220px, .92fr) minmax(0, 1.08fr);
       align-items: start;
-      gap: 22px;
+      gap: 16px;
     }
 
     .bag-panel, .tree-panel, .state-panel { min-width: 0; }
@@ -132,7 +138,7 @@
 
     .tree-scroll {
       overflow: auto;
-      max-height: 520px;
+      max-height: 360px;
       border: 1px solid var(--line);
       border-radius: 10px;
       background:
@@ -341,6 +347,7 @@
     .code-panel {
       margin: 0;
       padding: 12px 0;
+      max-height: 340px;
       overflow: auto;
       border: 1px solid var(--line);
       border-radius: 10px;
@@ -406,8 +413,10 @@
     @media (max-width: 720px) {
       .workspace {
         grid-template-columns: minmax(0, 1fr);
-        gap: 17px;
+        gap: 14px;
       }
+
+      .tree-panel { order: -1; }
     }
 
     @media (max-width: 580px) {
@@ -454,7 +463,7 @@
         </select>
       </label>
     </div>
-    <p class="help" id="inputHint">默认使用贯穿示例：4 件物品，容量 5。物品写成 (体积,价值)，最多 6 件。点击树上已经出现的结点，背包会回到对应局面。可用 ← / → 单步、空格播放或暂停。</p>
+    <p class="help" id="inputHint">默认贯穿示例：4 件物品，容量 5。物品写成 (体积,价值)，最多 6 件。点树上的结点可回到对应局面，← / → 单步，空格播放或暂停。</p>
   </section>
 
   <section class="card" aria-label="背包、子集树与搜索状态">

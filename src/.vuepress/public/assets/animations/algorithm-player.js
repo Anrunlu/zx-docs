@@ -1,4 +1,64 @@
 /* Shared timeline controls for the classroom animations. */
+function scrollHotCodeIntoPanel(panel) {
+  if (!panel) return;
+  const firstHot = panel.querySelector(".code-line.hot");
+  if (!firstHot) return;
+
+  // Keep highlighting inside the code panel. scrollIntoView would also move
+  // the iframe or page and hide the search tree while stepping.
+  const top = firstHot.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+  const bottom = top + firstHot.offsetHeight;
+  if (top < panel.scrollTop) {
+    panel.scrollTop = Math.max(0, top - 8);
+  } else if (bottom > panel.scrollTop + panel.clientHeight) {
+    panel.scrollTop = bottom - panel.clientHeight + 8;
+  }
+}
+
+function searchTreePanel() {
+  const scroller = document.getElementById("searchTree");
+  return scroller ? scroller.closest(".tree-panel") || scroller : null;
+}
+
+function fitSearchTreePanel() {
+  const scroller = document.getElementById("searchTree");
+  const panel = searchTreePanel();
+  if (!scroller || !panel) return;
+
+  const dock = document.getElementById("playerDock");
+  const dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
+  const scrollerTop = scroller.getBoundingClientRect().top;
+  const belowScroller = panel.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+  const available = Math.floor(dockTop - scrollerTop - belowScroller - 8);
+  scroller.style.maxHeight = Math.max(168, Math.min(420, available)) + "px";
+}
+
+function keepSearchTreeVisible() {
+  const panel = searchTreePanel();
+  const scroller = document.getElementById("searchTree");
+  if (!panel || !scroller) return;
+
+  const dock = document.getElementById("playerDock");
+  const dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
+  const panelRect = panel.getBoundingClientRect();
+  const scrollerRect = scroller.getBoundingClientRect();
+  const visibleTree = Math.min(scrollerRect.bottom, dockTop) - Math.max(scrollerRect.top, 0);
+  if (panelRect.top >= 0 && visibleTree >= Math.min(160, scrollerRect.height)) return;
+
+  window.scrollTo(0, Math.max(0, window.scrollY + panelRect.top - 8));
+}
+
+function syncSearchTreeViewport() {
+  if (!document.getElementById("searchTree")) return;
+  fitSearchTreePanel();
+  keepSearchTreeVisible();
+  fitSearchTreePanel();
+}
+
+if (document.getElementById("searchTree")) {
+  window.addEventListener("resize", fitSearchTreePanel);
+}
+
 function createStepPlayer(renderStep) {
   if (typeof mountPlayerDock === "function") mountPlayerDock();
 

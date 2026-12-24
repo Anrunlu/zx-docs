@@ -689,8 +689,7 @@ function mountLoadingDemo() {
       const hot = line.hot.includes(hotType);
       return `<span class="code-line${hot ? " hot" : ""}">${escapeHtml(line.text || " ")}</span>`;
     }).join("");
-    const firstHot = byId("codePanel").querySelector(".code-line.hot");
-    if (firstHot) firstHot.scrollIntoView({ block: "nearest" });
+    scrollHotCodeIntoPanel(byId("codePanel"));
   }
 
   function escapeHtml(text) {
@@ -737,6 +736,7 @@ function mountLoadingDemo() {
     renderCode(event);
     renderCounters(event);
     renderSolutions(event, index);
+    syncSearchTreeViewport();
     lastIndex = index;
   });
 

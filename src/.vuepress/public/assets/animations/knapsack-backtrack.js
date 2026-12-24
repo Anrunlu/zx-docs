@@ -555,8 +555,7 @@ function mountKnapsackDemo() {
         ((event.type === "undo-take" || event.type === "undo-skip") && line.hot.includes("return"));
       return `<span class="code-line${hot ? " hot" : ""}">${escapeHtml(line.text || " ")}</span>`;
     }).join("");
-    const firstHot = byId("codePanel").querySelector(".code-line.hot");
-    if (firstHot) firstHot.scrollIntoView({ block: "nearest" });
+    scrollHotCodeIntoPanel(byId("codePanel"));
   }
 
   function escapeHtml(text) {
@@ -602,6 +601,7 @@ function mountKnapsackDemo() {
     renderCode(event);
     renderCounters(event);
     renderSolutions(event, index);
+    syncSearchTreeViewport();
     lastIndex = index;
   });
 
