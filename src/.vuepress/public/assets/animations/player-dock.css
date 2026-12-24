@@ -2,18 +2,60 @@
 .player-dock {
   position: fixed;
   left: 50%;
-  bottom: 12px;
+  bottom: 10px;
   z-index: 40;
-  display: grid;
-  gap: 8px;
-  width: min(1080px, calc(100% - 20px));
-  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  width: min(920px, calc(100% - 16px));
+  padding: 6px 8px;
   transform: translateX(-50%);
   border: 1px solid #d6e2df;
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 10px 28px rgba(26, 61, 52, 0.16);
+  box-shadow: 0 8px 22px rgba(26, 61, 52, 0.16);
   backdrop-filter: blur(10px);
+}
+
+.player-dock.is-dragged {
+  right: auto;
+  bottom: auto;
+  transform: none;
+}
+
+.player-dock.is-dragging {
+  user-select: none;
+  cursor: grabbing;
+}
+
+.player-dock-handle {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6b817c;
+  cursor: grab;
+  touch-action: none;
+}
+
+.player-dock-handle:hover:not(:disabled) {
+  background: #eef5f2;
+}
+
+.player-dock-handle:active {
+  cursor: grabbing;
+}
+
+.player-dock-grip {
+  display: block;
+  width: 10px;
+  height: 14px;
+  background:
+    radial-gradient(circle, #7d9690 1.15px, transparent 1.3px) 0 0 / 5px 5px;
 }
 
 .player-dock .playback,
@@ -21,19 +63,28 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+.player-dock button,
+.player-dock select {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 13px;
 }
 
 .player-dock .seek-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex: 1 1 180px;
+  min-width: 140px;
   margin-top: 0;
 }
 
 .player-dock .seek-bar label {
   flex-shrink: 0;
+  font-size: 12.5px;
 }
 
 .player-dock input[type="range"] {
@@ -45,12 +96,12 @@
   .player-dock {
     bottom: 8px;
     width: calc(100% - 12px);
-    padding: 8px;
+    padding: 6px;
     border-radius: 12px;
   }
 
   .player-dock .seek-bar {
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
   }
 }

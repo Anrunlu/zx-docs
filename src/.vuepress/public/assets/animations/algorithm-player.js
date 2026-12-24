@@ -20,17 +20,31 @@ function searchTreePanel() {
   return scroller ? scroller.closest(".tree-panel") || scroller : null;
 }
 
+function dockCoverTop(targetRect) {
+  const dock = document.getElementById("playerDock");
+  if (!dock) return window.innerHeight;
+  const dockRect = dock.getBoundingClientRect();
+  const overlaps = dockRect.left < targetRect.right && dockRect.right > targetRect.left &&
+    dockRect.top < targetRect.bottom && dockRect.bottom > targetRect.top;
+  if (!overlaps) return window.innerHeight;
+  return Math.min(window.innerHeight, dockRect.top);
+}
+
 function fitSearchTreePanel() {
   const scroller = document.getElementById("searchTree");
   const panel = searchTreePanel();
   if (!scroller || !panel) return;
 
-  const dock = document.getElementById("playerDock");
-  const dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
   const scrollerTop = scroller.getBoundingClientRect().top;
-  const belowScroller = panel.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
-  const available = Math.floor(dockTop - scrollerTop - belowScroller - 8);
-  scroller.style.maxHeight = Math.max(168, Math.min(420, available)) + "px";
+  const code = document.getElementById("codePanel");
+  const codeInPanel = Boolean(code && panel.contains(code));
+  const reserved = codeInPanel
+    ? Math.min(210, Math.max(148, code.offsetHeight || 168)) + 42
+    : panel.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+  const coverTop = dockCoverTop(scroller.getBoundingClientRect());
+  const available = Math.floor(coverTop - scrollerTop - reserved - 8);
+  const maxHeight = codeInPanel ? 240 : 420;
+  scroller.style.maxHeight = Math.max(140, Math.min(maxHeight, available)) + "px";
 }
 
 function keepSearchTreeVisible() {
@@ -38,12 +52,11 @@ function keepSearchTreeVisible() {
   const scroller = document.getElementById("searchTree");
   if (!panel || !scroller) return;
 
-  const dock = document.getElementById("playerDock");
-  const dockTop = dock ? dock.getBoundingClientRect().top : window.innerHeight;
   const panelRect = panel.getBoundingClientRect();
   const scrollerRect = scroller.getBoundingClientRect();
-  const visibleTree = Math.min(scrollerRect.bottom, dockTop) - Math.max(scrollerRect.top, 0);
-  if (panelRect.top >= 0 && visibleTree >= Math.min(160, scrollerRect.height)) return;
+  const coverTop = dockCoverTop(scrollerRect);
+  const visibleTree = Math.min(scrollerRect.bottom, coverTop) - Math.max(scrollerRect.top, 0);
+  if (panelRect.top >= 0 && visibleTree >= Math.min(140, scrollerRect.height)) return;
 
   window.scrollTo(0, Math.max(0, window.scrollY + panelRect.top - 8));
 }
